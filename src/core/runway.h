@@ -70,7 +70,8 @@ std::vector<Runway> ends_from_record(const std::string& icao, const RunwayRecord
 
 // The end we are lined up for (see runways.py pick): within 30° of track, ahead, within max_dist of the threshold,
 // within 3 km of the extended centreline. Keeps `current` while it is still valid, unless another lines up clearly
-// better (a parallel runway the aircraft has lined up with). nullptr = none.
+// better (hysteresis scales with the pair's separation, so close parallels can still switch once lined up) or the
+// aircraft is already on the candidate's pavement. nullptr = none.
 const Runway* pick_runway(const std::vector<const Runway*>& ends, double lat, double lon, double trk,
                           const Runway* current, double max_dist = 25000.0);
 

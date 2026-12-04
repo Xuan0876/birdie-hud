@@ -162,7 +162,12 @@ std::vector<Runway> ends_from_record(const std::string& icao, const RunwayRecord
 
 const Runway* pick_runway(const std::vector<const Runway*>& ends, double lat, double lon, double trk,
                           const Runway* current, double max_dist) {
-  auto score = [&](const Runway& rw, double& out) {
+  struct Eval {
+    double score = 0;
+    double cross = 0;
+    bool on_pavement = false;
+  };
+  auto eval = [&](const Runway& rw, Eval& out) {
     const Vec2 en = enu(rw.lat, rw.lon, lat, lon);  // aircraft relative to the runway centre
     const double h = rad(rw.hdg);
     const double along = en.x * std::sin(h) + en.y * std::cos(h);  // negative = before the centre
@@ -170,25 +175,32 @@ const Runway* pick_runway(const std::vector<const Runway*>& ends, double lat, do
     const double dang = std::abs(pymod(trk - rw.hdg + 180, 360.0) - 180);
     if (dang > 30 || along > rw.length / 2 || -along - rw.length / 2 > max_dist || std::abs(cross_) > 3000)
       return false;
-    out = std::abs(cross_) + 60 * dang;
+    out.score = std::abs(cross_) + 60 * dang;
+    out.cross = cross_;
+    out.on_pavement = std::abs(along) <= rw.length / 2 && std::abs(cross_) <= rw.width / 2;
     return true;
   };
-  double sc = 0, cur_sc = 0;
-  const bool keep = current && score(*current, cur_sc);
+  Eval ev{}, cur_ev{}, best_ev{};
+  const bool keep = current && eval(*current, cur_ev);
   const Runway* best = nullptr;
-  double best_sc = 0;
   for (const Runway* rw : ends) {
-    if (rw && score(*rw, sc) && (!best || sc < best_sc)) {
+    if (rw && eval(*rw, ev) && (!best || ev.score < best_ev.score)) {
       best = rw;
-      best_sc = sc;
+      best_ev = ev;
     }
   }
-  // The current one stays unless another lines up clearly better. (It used to stay as long as it was valid at all, as
-  // in the reference: picked while intercepting from the side, 10L at ZULS kept the outline although the aircraft
-  // then lined up with the parallel 10R, user 11/22.) The margin keeps the outline from hopping between two that
-  // score alike: 120 m of offset, or 2 deg of heading.
-  constexpr double kSwitch = 120.0;
-  if (keep && (!best || best == current || best_sc > cur_sc - kSwitch)) return current;
+  if (!keep || !best || best == current) return keep ? current : best;
+  // Already on the candidate's pavement (and not on the current one's): switch right away if it scores better.
+  if (best_ev.on_pavement && !cur_ev.on_pavement && best_ev.score < cur_ev.score) return best;
+  // The current one stays unless another lines up clearly better. (ZULS 10L/10R: intercepting from the side picked 10L
+  // and never let go.) The margin caps at 120 m (or 2 deg of heading) for wide parallels and scales down with the
+  // pair's separation at the aircraft so close parallels (EGKA 02/02R, 52 m apart) still switch once lined up.
+  constexpr double kMaxSwitch = 120.0;
+  constexpr double kMinSwitch = 15.0;
+  const double dhdg = std::abs(pymod(best->hdg - current->hdg + 180, 360.0) - 180);
+  const double sep = std::abs(cur_ev.cross - best_ev.cross) + 60.0 * dhdg;
+  const double margin = std::clamp(0.35 * sep, kMinSwitch, kMaxSwitch);
+  if (best_ev.score > cur_ev.score - margin) return current;
   return best;
 }
 

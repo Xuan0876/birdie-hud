@@ -128,6 +128,40 @@ void test_pick() {
   const auto mid = birdie::offset_latlon(pos.x, pos.y, 530 * std::cos(h), -530 * std::sin(h));
   CHECK(birdie::pick_runway(two, mid.x, mid.y, 83.0, &ends[0]) == &ends[0]);
   CHECK(birdie::pick_runway(two, mid.x, mid.y, 83.0, &r) == &r);
+
+  // closely spaced parallels (EGKA 02 vs grass 02R: 52 m apart, 0.2° heading diff): lined up on 02 must still switch
+  const auto r02 = birdie::make_runway("EGKA", 50.8356247, -0.2972513, 1.7, 21.6, 1018, 18, "02");
+  const auto r02r = birdie::make_runway("EGKA", 50.8364143, -0.2959612, 1.7, 21.4, 603, 23, "02R");
+  std::vector<const birdie::Runway*> egka{&r02, &r02r};
+  const double h02 = birdie::rad(r02.hdg), h02r = birdie::rad(r02r.hdg);
+  const auto on_02 = birdie::offset_latlon(r02.lat, r02.lon, -2000 * std::sin(h02), -2000 * std::cos(h02));
+  CHECK(birdie::pick_runway(egka, on_02.x, on_02.y, 21.6, &r02r) == &r02);
+  const auto on_02r = birdie::offset_latlon(r02r.lat, r02r.lon, -2000 * std::sin(h02r), -2000 * std::cos(h02r));
+  CHECK(birdie::pick_runway(egka, on_02r.x, on_02r.y, 21.4, &r02) == &r02r);
+  // half-way between their extended centrelines at 2 km (~30 m right of 02): whichever was picked stays
+  const auto egka_mid = birdie::offset_latlon(on_02.x, on_02.y, 30 * std::cos(h02), -30 * std::sin(h02));
+  CHECK(birdie::pick_runway(egka, egka_mid.x, egka_mid.y, 21.5, &r02) == &r02);
+  CHECK(birdie::pick_runway(egka, egka_mid.x, egka_mid.y, 21.5, &r02r) == &r02r);
+
+  // physically on the candidate's pavement (and not on the current one's): switches even when score diff < kMinSwitch
+  birdie::Runway twin = r02;
+  twin.name = "02X";
+  const auto tc = birdie::offset_latlon(r02.lat, r02.lon, 22 * std::cos(h02), -22 * std::sin(h02));
+  twin.lat = tc.x, twin.lon = tc.y;
+  std::vector<const birdie::Runway*> tight{&r02, &twin};
+  // 8 m right of 02 (14 m left of 02X, diff = 6 m < 15 m): on final keeps current; on 02 pavement switches to 02
+  const auto tight_air = birdie::offset_latlon(on_02.x, on_02.y, 8 * std::cos(h02), -8 * std::sin(h02));
+  CHECK(birdie::pick_runway(tight, tight_air.x, tight_air.y, 21.6, &twin) == &twin);
+  const auto tight_pave = birdie::offset_latlon(r02.lat, r02.lon, 8 * std::cos(h02), -8 * std::sin(h02));
+  CHECK(birdie::pick_runway(tight, tight_pave.x, tight_pave.y, 21.6, &twin) == &r02);
+
+  // crossing runways at their shared centre: heading hysteresis stays full (120 m) so small track wobble does not hop
+  birdie::Runway cross = r02;
+  cross.name = "04";
+  cross.hdg = 41.6;
+  std::vector<const birdie::Runway*> xing{&r02, &cross};
+  CHECK(birdie::pick_runway(xing, r02.lat, r02.lon, 32.0, &r02) == &r02);
+  CHECK(birdie::pick_runway(xing, r02.lat, r02.lon, 41.6, &r02) == &cross);
 }
 
 // Runway heights before touchdown (core/runway_heights.h): two parallel runways, facility heights 12 / 17 m too high.
