@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Camera model for ChasePlane-driven views (reference: cp_camera.py, docs/REFERENCE.md).
 //   Frames: ENU (east, north, up), body and camera (x right, y up, z forward).
 //   SimConnect attitude: pitch negative = nose up, bank positive = left wing down (flipped here).

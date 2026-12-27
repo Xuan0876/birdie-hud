@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Parity runner: replays every fixture through the C++ core and compares with the reference's golden output.
 //   inputs   : each golden input state matches the replayed stream
 //   geometry : bird, focal, runway polygon, FPA/VS, flare cue (S1)
@@ -414,7 +414,12 @@ int run_fixture(const Fixture& fx) {
   set.sty_alt = "a32nx";      // ... its altitude labels
   set.sty_hdg = "a32nx";      // ... its one-digit heading labels
   set.flare_pull = false;     // the reference's ++ = flatter than the profile
+  set.sty_flare = "plus";     // the reference drew blinking +/++ above the tail
+  set.show_energy = false;    // Airbus symmetric energy chevrons: Birdie's own
   set.show_tdz = false;       // touchdown zone marks: Birdie's own
+  set.show_rwy_cl = false;    // runway centreline: Birdie's own
+  set.show_loc = false;       // geometric LOC diamond: Birdie's own
+  set.show_rwy_hdg = false;   // runway heading horizon mark: Birdie's own
   const auto runway = runway_from_fixture(meta);
   const double W = meta.at("client_px")[0].get<double>(), H = meta.at("client_px")[1].get<double>();
   const double hz = meta.at("input").value("hz", 30.0);

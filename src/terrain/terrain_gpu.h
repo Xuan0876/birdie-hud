@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // The terrain fill on the GPU: the fill mesh (terrain/terrain.h) drawn with Direct3D 11 into an offscreen opacity
 // texture (4x MSAA, depth buffer: the nearest terrain wins, so ridges hide what lies behind them), which the
 // Direct2D renderer then paints in the HUD colour through the HUD's clips (render op 11, render/d2d.cpp).

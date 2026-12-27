@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Minimal 2D/3D vector and 3x3 matrix types (double precision, like the numpy reference).
 #pragma once
 

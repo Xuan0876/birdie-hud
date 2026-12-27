@@ -1,4 +1,4 @@
-/* Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+/* Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
    Panel layout v2, "pocket" (docs/design/panel-v2/c-pocket.html) in three looks, picked in Fine tuning (ui_style):
      tool  (default)  a tool next to ChasePlane and the sim's own panels: neutral dark grey, one gold accent, square
                       switches and buttons, sans only (docs/design/UI_RESEARCH.md)
@@ -366,6 +366,7 @@ html.w-on .welcome { display: block; }
 .foot2 > * { margin-right: 1.14rem; }
 .foot2 .toggle { margin: 0 1.14rem 0 0; }
 .foot2 .ver { margin: 0 0 0 auto; color: var(--ink3); }
+.about-credit { font-size: .75rem; color: var(--ink3); line-height: 1.5; margin-top: .5rem; }
 
 /* ---------------------------------------------------------------- not connected: everything rests, quietly */
 .dimmable { transition: opacity 1s cubic-bezier(.22, .61, .36, 1); }

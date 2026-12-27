@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // HUD border (docs/HUD_BORDER.md): a polygon the user traces around the windscreen, so the HUD never spills onto the
 // glareshield or the window posts. It lives on the HUD plane, the same body-fixed plane as the HUD canvas, in
 // "plane degrees": x = (u - CX) / ONE_DEG (+ right), y = (BORE_Y - v) / ONE_DEG (+ up), at HUD size 1. A plane point

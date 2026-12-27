@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Terrain for the HUD (synthetic vision): a see-through HUD-green surface on the slopes and the skyline.
 //
 // Heights: Copernicus DEM tiles (GLO-30 or GLO-90), one 1 x 1 degree .bdem file each (terrain/geotiff.h), in the
@@ -126,6 +126,7 @@ class TerrainWorker {
   ~TerrainWorker() { stop(); }
   void start(std::filesystem::path dir);
   void stop();
+  void clear();  // idle while disconnected: stops recomputing / logging until the next update()
   bool running() const { return th_.joinable(); }
   // Latest aircraft position (cheap, call every frame). ground_m = the sim's ground height under the aircraft
   // (PLANE ALTITUDE - PLANE ALT ABOVE GROUND), for the DEM check in the log.

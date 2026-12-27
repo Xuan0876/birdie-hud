@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "terrain/terrain_gpu.h"
 
 #include <windows.h>
@@ -57,8 +57,7 @@ struct TerrainGpu::Impl {
   int ib_na = 0, ib_nd = 0;
   UINT n_idx = 0;
   int w = 0, h = 0;
-  UINT samples = 1;
-  ComPtr<ID3D11Texture2D> color, depth, resolved;
+  ComPtr<ID3D11Texture2D> color, depth;
   ComPtr<ID3D11RenderTargetView> rtv;
   ComPtr<ID3D11DepthStencilView> dsv;
   ComPtr<ID2D1Bitmap1> bitmap;
@@ -94,7 +93,7 @@ struct TerrainGpu::Impl {
     rd.FillMode = D3D11_FILL_SOLID;
     rd.CullMode = D3D11_CULL_NONE;
     rd.DepthClipEnable = TRUE;
-    rd.MultisampleEnable = TRUE;
+    rd.MultisampleEnable = FALSE;
     d->CreateRasterizerState(&rd, &rs);
     D3D11_DEPTH_STENCIL_DESC dd{};
     dd.DepthEnable = TRUE;
@@ -104,14 +103,14 @@ struct TerrainGpu::Impl {
     D3D11_BLEND_DESC bl{};
     bl.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
     d->CreateBlendState(&bl, &bs);
-    UINT q = 0;
-    samples = SUCCEEDED(d->CheckMultisampleQualityLevels(DXGI_FORMAT_B8G8R8A8_UNORM, 4, &q)) && q > 0 ? 4 : 1;
     return rs && ds && bs;
   }
 
+  // Soft translucent slope fill: half resolution without MSAA (16x less pixel/bandwidth work at 4K, stretched smoothly
+  // by Direct2D FillOpacityMask; crisp ridges / skyline are drawn on top as full-resolution vectors).
   bool targets(ID2D1DeviceContext* dc, int tw, int th) {
     if (tw == w && th == h && color && bitmap && bitmap_dc == dc) return true;
-    color.Reset(), depth.Reset(), resolved.Reset(), rtv.Reset(), dsv.Reset(), bitmap.Reset();
+    color.Reset(), depth.Reset(), rtv.Reset(), dsv.Reset(), bitmap.Reset();
     w = tw, h = th, bitmap_dc = dc;
     D3D11_TEXTURE2D_DESC td{};
     td.Width = tw;
@@ -119,21 +118,17 @@ struct TerrainGpu::Impl {
     td.MipLevels = 1;
     td.ArraySize = 1;
     td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    td.SampleDesc.Count = samples;
+    td.SampleDesc.Count = 1;
     td.Usage = D3D11_USAGE_DEFAULT;
-    td.BindFlags = D3D11_BIND_RENDER_TARGET;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
     if (FAILED(dev->CreateTexture2D(&td, nullptr, &color))) return false;
     if (FAILED(dev->CreateRenderTargetView(color.Get(), nullptr, &rtv))) return false;
     td.Format = DXGI_FORMAT_D32_FLOAT;
     td.BindFlags = D3D11_BIND_DEPTH_STENCIL;
     if (FAILED(dev->CreateTexture2D(&td, nullptr, &depth))) return false;
     if (FAILED(dev->CreateDepthStencilView(depth.Get(), nullptr, &dsv))) return false;
-    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    td.SampleDesc.Count = 1;
-    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-    if (FAILED(dev->CreateTexture2D(&td, nullptr, &resolved))) return false;
     ComPtr<IDXGISurface> surf;
-    if (FAILED(resolved.As(&surf))) return false;
+    if (FAILED(color.As(&surf))) return false;
     D2D1_BITMAP_PROPERTIES1 bp = D2D1::BitmapProperties1(
         D2D1_BITMAP_OPTIONS_NONE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
     return SUCCEEDED(dc->CreateBitmapFromDxgiSurface(surf.Get(), &bp, &bitmap));
@@ -176,7 +171,9 @@ ID2D1Bitmap1* TerrainGpu::render(ID3D11Device* dev, ID2D1DeviceContext* dc, cons
   const auto m = hud::fill_mesh();
   if (!m || m->na < 2 || m->nd < 2 || w < 1 || h < 1 || !dev || !dc) return nullptr;
   if (d.broken && d.dev == dev) return nullptr;
-  if (!d.setup(dev) || !d.targets(dc, w, h) || !d.upload(m)) return nullptr;
+  const int rw = w >= 640 ? (w + 1) / 2 : w;
+  const int rh = h >= 400 ? (h + 1) / 2 : h;
+  if (!d.setup(dev) || !d.targets(dc, rw, rh) || !d.upload(m)) return nullptr;
   ComPtr<ID3D11DeviceContext> ctx;
   dev->GetImmediateContext(&ctx);
   // p: opacity, eye xyz, c0 c1 c2, f, W, H, ox, oy, range
@@ -198,7 +195,7 @@ ID2D1Bitmap1* TerrainGpu::render(ID3D11Device* dev, ID2D1DeviceContext* dc, cons
   ctx->OMSetRenderTargets(1, &rt, d.dsv.Get());
   ctx->OMSetDepthStencilState(d.ds.Get(), 0);
   ctx->OMSetBlendState(d.bs.Get(), nullptr, 0xffffffff);
-  D3D11_VIEWPORT vp{0, 0, static_cast<float>(w), static_cast<float>(h), 0, 1};
+  D3D11_VIEWPORT vp{0, 0, static_cast<float>(rw), static_cast<float>(rh), 0, 1};
   ctx->RSSetViewports(1, &vp);
   ctx->RSSetState(d.rs.Get());
   ctx->IASetInputLayout(d.layout.Get());
@@ -212,8 +209,6 @@ ID2D1Bitmap1* TerrainGpu::render(ID3D11Device* dev, ID2D1DeviceContext* dc, cons
   ctx->VSSetConstantBuffers(0, 1, &c);
   ctx->PSSetShader(d.ps.Get(), nullptr, 0);
   ctx->DrawIndexed(d.n_idx, 0, 0);
-  if (d.samples > 1) ctx->ResolveSubresource(d.resolved.Get(), 0, d.color.Get(), 0, DXGI_FORMAT_B8G8R8A8_UNORM);
-  else ctx->CopyResource(d.resolved.Get(), d.color.Get());
   ctx->ClearState();  // Direct2D sets up what it needs itself
   return d.bitmap.Get();
 }

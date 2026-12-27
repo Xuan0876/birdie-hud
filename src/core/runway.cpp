@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "core/runway.h"
 
 #include <algorithm>
@@ -13,7 +13,7 @@ namespace birdie {
 constexpr double kSlopeSign = 1.0;
 
 Runway make_runway(std::string icao, double lat, double lon, double alt_m, double hdg, double length, double width,
-                   std::string name, double slope) {
+                   std::string name, double slope, double thr_m) {
   Runway r;
   r.icao = std::move(icao);
   r.lat = lat;
@@ -22,6 +22,7 @@ Runway make_runway(std::string icao, double lat, double lon, double alt_m, doubl
   r.hdg = pymod(hdg, 360.0);
   r.length = length;
   r.width = width;
+  r.thr_m = (std::isfinite(thr_m) && thr_m > 0.0 && thr_m < length - 100.0) ? thr_m : 0.0;
   r.name = std::move(name);
   r.slope = slope;
   r.facility_alt_m = alt_m;
@@ -47,18 +48,21 @@ std::array<Runway::Corner, 4> Runway::corners() const {
   const double h = rad(hdg);
   const Vec2 u{std::sin(h), std::cos(h)};   // along, east/north
   const Vec2 r{std::cos(h), -std::sin(h)};  // right
-  static constexpr double kAS[4][2] = {{-0.5, -0.5}, {-0.5, 0.5}, {0.5, 0.5}, {0.5, -0.5}};
-  // Sloped runway: alt_m is the centre; the far end is higher when slope > 0 (uphill in this landing direction).
-  // (The Python reference drew the whole outline at the centre altitude; with slope 0 both agree exactly.)
+  // Near edge sits at the landing threshold (displaced inward by thr_m); far edge is the physical stop end.
+  const double a_near = thr_m - 0.5 * length;
+  const double a_far = 0.5 * length;
+  const double as[4] = {a_near, a_near, a_far, a_far};
+  static constexpr double kS[4] = {-0.5, 0.5, 0.5, -0.5};
+  // Sloped runway: alt_m is the physical centre; the far end is higher when slope > 0 (uphill in this landing
+  // direction). (With slope 0 and thr_m 0, identical to the Python reference.)
   const double rise_per_m = std::tan(rad(slope));
   std::array<Corner, 4> out{};
   for (int i = 0; i < 4; ++i) {
-    const double a = kAS[i][0], s = kAS[i][1];
-    // numpy: u * a * length + r * s * width, evaluated left to right per component
-    const double e = u.x * a * length + r.x * s * width;
-    const double n = u.y * a * length + r.y * s * width;
+    const double a = as[i], s = kS[i];
+    const double e = u.x * a + r.x * s * width;
+    const double n = u.y * a + r.y * s * width;
     const Vec2 ll = offset_latlon(lat, lon, e, n);
-    out[i] = {ll.x, ll.y, alt_m + a * length * rise_per_m};
+    out[i] = {ll.x, ll.y, alt_m + a * rise_per_m};
   }
   return out;
 }
@@ -71,16 +75,45 @@ std::array<Runway::Corner, 4> Runway::patch(double a0, double a1, double r0, dou
   const double as[4] = {a0, a0, a1, a1}, rs[4] = {r0, r1, r1, r0};
   std::array<Corner, 4> out{};
   for (int i = 0; i < 4; ++i) {
-    const double a = as[i] - 0.5 * length;  // from the centre
+    const double a = thr_m + as[i] - 0.5 * length;  // from the physical centre
     const Vec2 ll = offset_latlon(lat, lon, u.x * a + r.x * rs[i], u.y * a + r.y * rs[i]);
     out[i] = {ll.x, ll.y, alt_m + a * rise_per_m};
   }
   return out;
 }
 
+Runway::Corner Runway::point(double along, double right, bool follow_slope) const {
+  const double h = rad(hdg);
+  const Vec2 u{std::sin(h), std::cos(h)};
+  const Vec2 r{std::cos(h), -std::sin(h)};
+  const double a = thr_m + along - 0.5 * length;  // from the physical centre
+  const Vec2 ll = offset_latlon(lat, lon, u.x * a + r.x * right, u.y * a + r.y * right);
+  const double rise_per_m = std::tan(rad(slope));
+  const double a_elev = follow_slope ? a : std::max(a, -0.5 * length);
+  const double alt = alt_m + a_elev * rise_per_m;
+  return {ll.x, ll.y, alt};
+}
+
+RunwayAlign runway_alignment(const Runway& rw, double lat, double lon) {
+  const Vec2 en = enu(rw.lat, rw.lon, lat, lon);
+  const double h = rad(rw.hdg);
+  const double along = en.x * std::sin(h) + en.y * std::cos(h);
+  const double cross = en.x * std::cos(h) - en.y * std::sin(h);
+  // Distance ahead of the landing threshold (displaced inward by thr_m from the physical near end).
+  const double dist_thr = -along - 0.5 * rw.length + rw.thr_m;
+  const double half_w = std::max(7.5, 0.5 * rw.width);
+  const double dist_ant = std::max(300.0, 0.5 * rw.length - along + 300.0);
+  const double angle_dot = std::max(half_w, dist_ant * std::tan(rad(0.8)));
+  constexpr double kBlendM = 2800.0;  // ~1.5 NM smooth transition into runway-width scaling
+  const double t = std::clamp(dist_thr / kBlendM, 0.0, 1.0);
+  const double s = t * t * (3.0 - 2.0 * t);
+  const double one_dot = half_w + s * (angle_dot - half_w);
+  return {dist_thr, cross, one_dot, -cross / one_dot};
+}
+
 TouchdownMarks touchdown_marks(const Runway& rw, bool faa) {
   TouchdownMarks m;
-  const double L = rw.length, half_w = 0.5 * rw.width;
+  const double L = rw.lda(), half_w = 0.5 * rw.width;
   if (L < 300 || rw.width < 10) return m;
   constexpr double ft = 0.3048;
   m.zone_end_m = std::min(faa ? 3000 * ft : 900.0, L / 3.0);
@@ -155,9 +188,29 @@ std::vector<Runway> ends_from_record(const std::string& icao, const RunwayRecord
   const double slope = r.true_slope;
   const double s = (std::isfinite(slope) && std::abs(slope) < 20) ? kSlopeSign * slope : 0.0;
   return {make_runway(icao, r.lat, r.lon, r.alt_m, hdg, length, width,
-                      runway_name(r.primary_number, r.primary_designator), s),
+                      runway_name(r.primary_number, r.primary_designator), s, r.primary_thr_m),
           make_runway(icao, r.lat, r.lon, r.alt_m, hdg + 180, length, width,
-                      runway_name(r.secondary_number, r.secondary_designator), -s)};
+                      runway_name(r.secondary_number, r.secondary_designator), -s, r.secondary_thr_m)};
+}
+
+std::vector<RunwayRecord> filter_vhhx_overlays(const std::string& icao, const std::vector<RunwayRecord>& records,
+                                               int* dropped) {
+  if (dropped) *dropped = 0;
+  if (icao != "VHHX" || records.size() <= 1) return records;
+  const bool has_main = std::any_of(records.begin(), records.end(), [](const RunwayRecord& r) {
+    return r.primary_designator == 0 && r.secondary_designator == 0 && r.length > 1000.0f;
+  });
+  if (!has_main) return records;
+  std::vector<RunwayRecord> out;
+  out.reserve(records.size());
+  for (const auto& r : records) {
+    if (r.primary_designator == 0 && r.secondary_designator == 0) {
+      out.push_back(r);
+    } else if (dropped) {
+      ++(*dropped);
+    }
+  }
+  return out;
 }
 
 const Runway* pick_runway(const std::vector<const Runway*>& ends, double lat, double lon, double trk,
@@ -204,16 +257,27 @@ const Runway* pick_runway(const std::vector<const Runway*>& ends, double lat, do
   return best;
 }
 
+Vec3 world_point_cam(const Runway::Corner& pt, double lat0, double lon0, const Vec3& cam_pos, const Mat3& R) {
+  const Vec2 en = enu(lat0, lon0, pt.lat, pt.lon);
+  const double up = pt.alt_m - (en.x * en.x + en.y * en.y) / (2 * kEarthRadius);
+  return R.tmul(Vec3{en.x, en.y, up} - cam_pos);
+}
+
 std::vector<Vec3> world_points_cam(const std::array<Runway::Corner, 4>& pts, double lat0, double lon0,
                                    const Vec3& cam_pos, const Mat3& R) {
   std::vector<Vec3> out;
   out.reserve(pts.size());
-  for (const auto& p : pts) {
-    const Vec2 en = enu(lat0, lon0, p.lat, p.lon);
-    const double up = p.alt_m - (en.x * en.x + en.y * en.y) / (2 * kEarthRadius);
-    out.push_back(R.tmul(Vec3{en.x, en.y, up} - cam_pos));
-  }
+  for (const auto& p : pts) out.push_back(world_point_cam(p, lat0, lon0, cam_pos, R));
   return out;
+}
+
+std::optional<std::pair<Vec3, Vec3>> clip_segment_near(const Vec3& a, const Vec3& b, double near_z) {
+  const bool ina = a.z >= near_z, inb = b.z >= near_z;
+  if (!ina && !inb) return std::nullopt;
+  if (ina && inb) return std::make_pair(a, b);
+  const double t = (near_z - a.z) / (b.z - a.z);
+  const Vec3 c = a + t * (b - a);
+  return ina ? std::make_pair(a, c) : std::make_pair(c, b);
 }
 
 std::vector<Vec3> clip_near(const std::vector<Vec3>& poly, double near_z) {

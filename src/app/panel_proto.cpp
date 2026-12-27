@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "app/panel_proto.h"
 
 #include <algorithm>
@@ -16,7 +16,8 @@ struct BoolKey {
 const BoolKey kBools[] = {
     {"visible", &Settings::visible},          {"show_bird", &Settings::show_bird},
     {"show_fpa_num", &Settings::show_fpa_num}, {"show_vs_num", &Settings::show_vs_num},
-    {"show_flare", &Settings::show_flare},    {"show_glide", &Settings::show_glide},
+    {"show_flare", &Settings::show_flare},    {"show_energy", &Settings::show_energy},
+    {"show_glide", &Settings::show_glide},
     {"show_horizon", &Settings::show_horizon}, {"show_hdg", &Settings::show_hdg},
     {"show_pitch_minor", &Settings::show_pitch_minor}, {"show_runway", &Settings::show_runway},
     {"show_att", &Settings::show_att},        {"show_speed", &Settings::show_speed},
@@ -24,7 +25,8 @@ const BoolKey kBools[] = {
     {"show_roll", &Settings::show_roll},      {"show_gs", &Settings::show_gs},
     {"show_bird_ra", &Settings::show_bird_ra},  {"xwind_mode", &Settings::xwind_mode},
     {"auto_show", &Settings::auto_show},      {"auto_hide", &Settings::auto_hide},
-    {"show_tdz", &Settings::show_tdz},
+    {"show_tdz", &Settings::show_tdz},        {"show_rwy_cl", &Settings::show_rwy_cl},
+    {"show_loc", &Settings::show_loc},        {"show_rwy_hdg", &Settings::show_rwy_hdg},
     {"terrain_on", &Settings::terrain_on},    {"terrain_stream", &Settings::terrain_stream},
     {"terrain_notes", &Settings::terrain_notes},
     {"tint_on", &Settings::tint_on},
@@ -80,6 +82,7 @@ bool apply_panel_set(Settings& s, const std::string& key, const nlohmann::json& 
     if (key != b.key) continue;
     if (!v.is_boolean()) return false;
     s.*b.field = v.get<bool>();
+    if (key == "show_energy" && s.show_energy) s.show_accel = false;
     return true;
   }
   for (const auto& n : kNums) {
@@ -105,6 +108,7 @@ bool apply_panel_set(Settings& s, const std::string& key, const nlohmann::json& 
     return true;
   }
   if (set_look_value(s, key, v)) {
+    if (key == "show_accel" && s.show_accel) s.show_energy = false;
     if (is_look_key(key)) s.hud_preset = "custom";  // changed by hand
     return true;
   }

@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Airbus-style HUD scene (reference: hud.py; layout geometry from the FlyByWire A32NX HUD, GPL-3.0, see
 // THIRD_PARTY_NOTICES.md). Builds the frame as batches of screen-space polylines / fills / texts and flattens them
 // into the renderer's command list (render/d2d.h).

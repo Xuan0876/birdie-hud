@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Small unit tests for what the parity fixtures do not exercise (runway records and selection, settings JSON).
 #include <windows.h>
 
@@ -527,6 +527,247 @@ void test_border_projection() {
   CHECK(cut && cut->size() >= 3);
 }
 
+void test_alignment() {
+  using namespace birdie;
+  // 3000 x 45 m north-facing runway with +2 deg uphill slope
+  const Runway rw = make_runway("TEST", 35.0, 120.0, 100.0, 0.0, 3000.0, 45.0, "36", 2.0);
+  // Runway::point elevation: at threshold (along = 0), sloped and flat agree; ahead of threshold, flat holds threshold alt
+  const auto thr_s = rw.point(0.0, 0.0, true);
+  const auto thr_f = rw.point(0.0, 0.0, false);
+  const auto ahead_f = rw.point(-1000.0, 0.0, false);
+  const auto far_s = rw.point(3000.0, 0.0, true);
+  CHECK(std::abs(thr_s.alt_m - thr_f.alt_m) < 1e-9);
+  CHECK(std::abs(ahead_f.alt_m - thr_f.alt_m) < 1e-9);
+  CHECK(far_s.alt_m > thr_s.alt_m + 100.0);
+
+  // Adaptive LOC scaling:
+  // 1) At threshold, 1 dot = half runway width (22.5 m); right offset -> negative (fly-left) dots
+  const auto p_thr_r = rw.point(0.0, 22.5, false);
+  const auto a_thr_r = runway_alignment(rw, p_thr_r.lat, p_thr_r.lon);
+  CHECK(std::abs(a_thr_r.dist_thr_m) < 0.2 && std::abs(a_thr_r.cross_m - 22.5) < 0.2);
+  CHECK(std::abs(a_thr_r.one_dot_m - 22.5) < 0.1 && std::abs(a_thr_r.loc_dots - (-1.0)) < 0.02);
+  // Left offset -> positive (fly-right) dots
+  const auto p_thr_l = rw.point(0.0, -11.25, false);
+  const auto a_thr_l = runway_alignment(rw, p_thr_l.lat, p_thr_l.lon);
+  CHECK(std::abs(a_thr_l.loc_dots - 0.5) < 0.02);
+
+  // 2) Far final (5 NM = 9260 m ahead): pure 0.8 deg/dot from 300 m past far end
+  const auto p_far = rw.point(-9260.0, 0.0, false);
+  const auto a_far = runway_alignment(rw, p_far.lat, p_far.lon);
+  const double want_far = (9260.0 + 3000.0 + 300.0) * std::tan(rad(0.8));
+  CHECK(std::abs(a_far.one_dot_m - want_far) < 0.5 && std::abs(a_far.loc_dots) < 1e-4);
+
+  // 3) Mid-short final (1000 m ahead): strictly between half-width and far angle cone
+  const auto p_mid = rw.point(-1000.0, 30.0, false);
+  const auto a_mid = runway_alignment(rw, p_mid.lat, p_mid.lon);
+  CHECK(a_mid.one_dot_m > 22.5 && a_mid.one_dot_m < a_far.one_dot_m && a_mid.loc_dots < 0.0);
+
+  // 4) Narrow strip (18 m wide): threshold 1 dot = 9 m
+  const Runway narrow = make_runway("EGKA", 50.835, -0.297, 2.0, 20.0, 1018.0, 18.0, "02");
+  const auto p_nar = narrow.point(0.0, 9.0, false);
+  const auto a_nar = runway_alignment(narrow, p_nar.lat, p_nar.lon);
+  CHECK(std::abs(a_nar.one_dot_m - 9.0) < 0.1 && std::abs(a_nar.loc_dots - (-1.0)) < 0.02);
+
+  // 5) Scene behaviour: centreline & LOC diamond shown at 200 ft, LOC auto-hides below 50 ft RA
+  Settings set;
+  set.show_bird = set.show_glide = set.show_horizon = set.show_hdg = set.show_pitch_minor = false;
+  set.show_runway = set.show_tdz = set.show_speed = set.show_alt = set.show_vs = set.show_roll = set.show_att = false;
+  set.show_gs = set.show_flare = false;
+  set.ladder_step_deg = 0;
+  set.show_rwy_cl = false;
+  set.show_rwy_hdg = false;
+  set.show_loc = true;
+
+  SimState s;
+  const auto ac = rw.point(-1000.0, 25.0, false);
+  s.lat = ac.lat, s.lon = ac.lon, s.alt_ft = (ac.alt_m + 60.0) / kFt;
+  s.hdg_true = s.hdg_mag = s.trk_true = 0.0;
+  s.gs_kt = 130.0, s.ias_kt = 130.0, s.radio_alt_ft = 200.0, s.on_ground = 0.0;
+  s.cp_zoom = 0.5;
+  camera_from_chaseplane(s);
+  Model model(set);
+  model.update(s, 0.0);
+  const auto sc_hi = hud::build_scene(model, s, 1920, 1080, 0, 0, set, &rw, L"", 0.0);
+  std::vector<Vec2> pts_hi;
+  sc_hi.main.points(pts_hi);
+  CHECK(!pts_hi.empty());  // LOC scale + diamond drawn above 50 ft
+
+  s.radio_alt_ft = 45.0;
+  const auto sc_lo = hud::build_scene(model, s, 1920, 1080, 0, 0, set, &rw, L"", 0.0);
+  std::vector<Vec2> pts_lo;
+  sc_lo.main.points(pts_lo);
+  CHECK(pts_lo.empty());  // auto-hidden below 50 ft RA
+
+  // Boeing compass arc pushes LOC scale up (smaller screen y than Airbus)
+  s.radio_alt_ft = 200.0;
+  set.sty_hdg = "arc";
+  const auto sc_arc = hud::build_scene(model, s, 1920, 1080, 0, 0, set, &rw, L"", 0.0);
+  std::vector<Vec2> pts_arc;
+  sc_arc.main.points(pts_arc);
+  CHECK(!pts_arc.empty());
+  if (!pts_hi.empty() && !pts_arc.empty()) {
+    double avg_hi = 0, avg_arc = 0;
+    for (const auto& q : pts_hi) avg_hi += q.y;
+    for (const auto& q : pts_arc) avg_arc += q.y;
+    CHECK(avg_arc / pts_arc.size() < avg_hi / pts_hi.size() - 40.0);
+  }
+}
+
+void test_airbus_symbols() {
+  using namespace birdie;
+  Settings set;
+  set.show_glide = set.show_horizon = set.show_hdg = set.show_pitch_minor = false;
+  set.show_runway = set.show_tdz = set.show_speed = set.show_alt = set.show_vs = set.show_roll = set.show_att = false;
+  set.show_gs = set.show_flare = set.show_rwy_cl = set.show_loc = set.show_rwy_hdg = false;
+  set.show_fpa_num = set.show_vs_num = set.show_bird_ra = set.show_accel = false;
+  set.ladder_step_deg = 0;
+  set.show_bird = true;
+  set.show_energy = false;
+
+  SimState s;
+  s.lat = 35.0, s.lon = 120.0, s.alt_ft = 1000.0;
+  s.hdg_true = s.hdg_mag = s.trk_true = 0.0;
+  s.gs_kt = 135.0, s.ias_kt = 135.0, s.radio_alt_ft = 500.0, s.on_ground = 0.0;
+  s.cp_zoom = 0.5;
+  camera_from_chaseplane(s);
+  Model model(set);
+  model.update(s, 0.0);
+
+  auto count_pts = [&](const Settings& cfg) {
+    const auto sc = hud::build_scene(model, s, 1920, 1080, 0, 0, cfg, nullptr, L"", 0.0);
+    std::vector<Vec2> pts;
+    sc.main.points(pts);
+    return pts;
+  };
+
+  // 1) Diamond FPV draws a 4-vertex diamond body (fewer points than the 25-pt circle)
+  const auto pts_circle = count_pts(set);
+  Settings sd = set;
+  sd.sty_fpv = "diamond";
+  const auto pts_diamond = count_pts(sd);
+  CHECK(pts_circle.size() > pts_diamond.size() && pts_diamond.size() >= 10);
+
+  // 2) Symmetric energy chevrons add 6 vertices (3 per side), while Boeing single caret adds 3
+  Settings se = set;
+  se.show_energy = true;
+  CHECK(count_pts(se).size() == pts_circle.size() + 6);
+  Settings sb = set;
+  sb.show_accel = true;
+  CHECK(count_pts(sb).size() == pts_circle.size() + 3);
+
+  // 3) Dual-arrow flare stays steady on profile (n == 1) during blink-off phase, while plus hides
+  SimState sf = s;
+  sf.radio_alt_ft = 25.0;  // mid-flare: target ~ -1.75 deg
+  sf.vy_fps = -6.96;       // ~ -1.75 deg at 135 kt -> n == 1 (on profile)
+  Model mf(set);
+  mf.update(sf, 0.0);
+  Settings sfa = set, sfp = set;
+  sfa.show_flare = sfp.show_flare = true;
+  sfa.sty_flare = "arrows";
+  sfp.sty_flare = "plus";
+  const double t_blink_off = 0.20;  // 0.20 * 4 = 0.8 >= 0.6 -> blink off
+  const auto sc_a = hud::build_scene(mf, sf, 1920, 1080, 0, 0, sfa, nullptr, L"", t_blink_off);
+  const auto sc_p = hud::build_scene(mf, sf, 1920, 1080, 0, 0, sfp, nullptr, L"", t_blink_off);
+  std::vector<Vec2> pa, pp;
+  sc_a.main.points(pa);
+  sc_p.main.points(pp);
+  CHECK(pa.size() == pp.size() + 10);  // 2 arrows * (2 shaft pts + 3 head pts) = 10 pts
+}
+
+void test_displaced_threshold() {
+  using namespace birdie;
+  // ZSNB 31/13: 3223 m physical, 13 has 148 m displaced threshold (secondary); KSUN 13: 2300 m, 520 m primary
+  RunwayRecord rec{};
+  rec.lat = 35.0, rec.lon = 120.0, rec.alt_m = 100.0;
+  rec.heading = 0.0f, rec.length = 3200.0f, rec.width = 45.0f;
+  rec.primary_number = 36, rec.secondary_number = 18;
+  rec.true_slope = 1.0f;  // uphill along 36 (+1 deg)
+  rec.primary_thr_m = 400.0f;
+  rec.secondary_thr_m = 0.0f;
+  const auto ends = ends_from_record("TEST", rec);
+  CHECK(ends.size() == 2);
+  const Runway& r36 = ends[0];
+  const Runway& r18 = ends[1];
+  CHECK(near(r36.thr_m, 400.0, 1e-6) && near(r36.lda(), 2800.0, 1e-6));
+  CHECK(near(r18.thr_m, 0.0, 1e-6) && near(r18.lda(), 3200.0, 1e-6));
+
+  // Implausible threshold (>= length - 100 or negative) is ignored cleanly
+  const Runway bad_hi = make_runway("T", 35.0, 120.0, 100.0, 0.0, 1000.0, 30.0, "36", 0.0, 950.0);
+  const Runway bad_neg = make_runway("T", 35.0, 120.0, 100.0, 0.0, 1000.0, 30.0, "36", 0.0, -50.0);
+  CHECK(bad_hi.thr_m == 0.0 && bad_neg.thr_m == 0.0);
+
+  // 1) corners(): near edge sits at landing threshold (-1600 + 400 = -1200 m from centre); far edge stays at +1600 m
+  const auto cs = r36.corners();
+  const Vec2 en_near = enu(r36.lat, r36.lon, cs[0].lat, cs[0].lon);
+  const Vec2 en_far = enu(r36.lat, r36.lon, cs[3].lat, cs[3].lon);
+  const double rise = std::tan(rad(1.0));
+  CHECK(near(en_near.y, -1200.0, 0.5) && near(en_near.x, -22.5, 0.2));
+  CHECK(near(en_far.y, 1600.0, 0.5) && near(en_far.x, -22.5, 0.2));
+  CHECK(near(cs[0].alt_m, 100.0 - 1200.0 * rise, 0.05));
+  CHECK(near(cs[3].alt_m, 100.0 + 1600.0 * rise, 0.05));
+
+  // 2) point() with follow_slope=false: follows tarmac slope on displaced segment (-400..0), flat ahead of physical end
+  const auto p_thr = r36.point(0.0, 0.0, false);       // at landing threshold: -1200 m from centre
+  const auto p_mid_dt = r36.point(-200.0, 0.0, false); // midpoint of displaced tarmac: -1400 m from centre
+  const auto p_phys = r36.point(-400.0, 0.0, false);   // physical near end: -1600 m from centre
+  const auto p_ahead = r36.point(-1000.0, 0.0, false); // 600 m ahead of physical near end
+  CHECK(near(p_thr.alt_m, 100.0 - 1200.0 * rise, 0.05));
+  CHECK(near(p_mid_dt.alt_m, 100.0 - 1400.0 * rise, 0.05));
+  CHECK(near(p_phys.alt_m, 100.0 - 1600.0 * rise, 0.05));
+  CHECK(near(p_ahead.alt_m, p_phys.alt_m, 1e-6));  // continuous & flat ahead of pavement
+
+  // 3) touchdown_marks(): uses LDA for tier selection and patch() shifts marks to the displaced landing threshold
+  const Runway ksun = make_runway("KSUN", 43.5, -114.3, 1620.0, 130.0, 2300.0, 30.0, "13", 0.0, 520.0);
+  // LDA = 1780 m (1200..2400 -> ICAO aim 300 m, zone_end = min(900, 1780/3) = 593.3 m)
+  const auto tm_ksun = touchdown_marks(ksun, false);
+  CHECK(!tm_ksun.aim.empty() && near(tm_ksun.aim[0].a0, 300.0, 1e-6) && near(tm_ksun.zone_end_m, 1780.0 / 3.0, 0.1));
+  // Patch on r36 (LDA=2800 -> ICAO aim 400 m from displaced threshold = -1600 + 400 + 400 = -800 m from centre)
+  const auto tm_36 = touchdown_marks(r36, false);
+  const auto aim_quad = r36.patch(tm_36.aim[0].a0, tm_36.aim[0].a1, tm_36.aim[0].r0, tm_36.aim[0].r1);
+  CHECK(near(enu(r36.lat, r36.lon, aim_quad[0].lat, aim_quad[0].lon).y, -800.0, 0.5));
+
+  // 4) runway_alignment(): dist_thr = 0 and one_dot = half_w right at the displaced landing threshold
+  const auto at_thr = r36.point(0.0, 22.5, true);
+  const auto al_thr = runway_alignment(r36, at_thr.lat, at_thr.lon);
+  CHECK(near(al_thr.dist_thr_m, 0.0, 0.5) && near(al_thr.one_dot_m, 22.5, 0.1) && near(al_thr.loc_dots, -1.0, 0.02));
+  const auto at_phys = r36.point(-400.0, 0.0, true);
+  const auto al_phys = runway_alignment(r36, at_phys.lat, at_phys.lon);
+  CHECK(near(al_phys.dist_thr_m, 400.0, 0.5) && al_phys.one_dot_m > 22.5);
+
+  // 5) anchor_from_ground() & pick_runway() still cover the full physical pavement (including displaced tarmac)
+  Runway r36_anc = r36;
+  const auto on_dt = r36.point(-200.0, 0.0, true);  // on displaced tarmac (-1400 m from centre)
+  CHECK(anchor_from_ground(r36_anc, on_dt.lat, on_dt.lon, 100.0 - 1400.0 * rise + 2.0));
+  CHECK(near(r36_anc.alt_m, 102.0, 0.1));
+  CHECK(pick_runway({&r36, &r18}, on_dt.lat, on_dt.lon, 0.0, nullptr) == &r36);
+}
+
+void test_vhhx_overlays() {
+  using namespace birdie;
+  auto mk = [](float len, int des, float pthr, float sthr) {
+    RunwayRecord r{};
+    r.lat = 22.3147, r.lon = 114.2043, r.alt_m = 8.5;
+    r.heading = 133.8752f, r.length = len, r.width = 53.0f;
+    r.primary_number = 13, r.primary_designator = des;
+    r.secondary_number = 31, r.secondary_designator = des;
+    r.primary_thr_m = pthr, r.secondary_thr_m = sthr;
+    return r;
+  };
+  const std::vector<RunwayRecord> vhhx{
+      mk(3417.8f, 0, 555.4f, 229.5f),  // 13/31
+      mk(2640.0f, 5, 0.0f, 0.0f),      // 13A/31A
+      mk(210.8f, 6, 0.0f, 0.0f),       // 13B/31B
+      mk(601.0f, 3, 0.0f, 0.0f),       // 13C/31C
+  };
+  int dropped = 0;
+  const auto kept = filter_vhhx_overlays("VHHX", vhhx, &dropped);
+  CHECK(dropped == 3 && kept.size() == 1 && kept[0].primary_designator == 0 && near(kept[0].length, 3417.8, 0.2));
+  // Non-VHHX airports must be returned completely untouched.
+  int dropped_other = 0;
+  const auto kept_other = filter_vhhx_overlays("TEST", vhhx, &dropped_other);
+  CHECK(dropped_other == 0 && kept_other.size() == 4);
+}
+
 int main() {
   test_wgs84();
   test_eye();
@@ -544,6 +785,10 @@ int main() {
   test_pause();
   test_border();
   test_border_projection();
+  test_alignment();
+  test_airbus_symbols();
+  test_displaced_threshold();
+  test_vhhx_overlays();
   std::printf(g_fail ? "unit tests FAILED (%d)\n" : "unit tests PASSED\n", g_fail);
   return g_fail ? 1 : 0;
 }

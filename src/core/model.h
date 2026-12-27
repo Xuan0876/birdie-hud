@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Turns raw samples into screen geometry (reference: overlay.py Model, hud.py HudFilters).
 #pragma once
 
@@ -27,6 +27,9 @@ struct Geometry {
   std::optional<Polyline> runway;  // runway outline, client px
   std::vector<Polyline> tdz_marks;  // touchdown zone stripes (closed), client px
   std::vector<Polyline> tdz_end;    // where the touchdown zone ends: a short mark across each edge, client px
+  std::vector<Polyline> rwy_ext_cl;     // extended centreline dashes ahead of the threshold, client px
+  std::vector<Polyline> rwy_in_cl;      // lighter centreline dashes along the runway surface, client px
+  std::optional<RunwayAlign> rwy_align; // lateral alignment to the picked runway
   Mat3 R;                          // camera -> ENU
   SimState p;                      // state with the lead applied
 };

@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 //
 //   Birdie.exe                              resident: tray icon, HUD over MSFS when the ChasePlane cockpit view is on
 //   Birdie.exe --replay <fixture_dir> [--seconds N]
@@ -45,6 +45,27 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     return ok ? 0 : 1;
   }
   birdie::app::logf("[app] Birdie %s%s", birdie::version(), opt.replay.empty() ? "" : " (replay)");
+
+  // Keep the background HUD overlay from being throttled by Windows Game Mode / EcoQoS while MSFS is in front.
+  SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+#ifdef PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+  {
+    PROCESS_POWER_THROTTLING_STATE pts{};
+    pts.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    pts.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+    pts.StateMask = 0;
+    SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &pts, sizeof(pts));
+  }
+#endif
+#ifdef PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+  {
+    PROCESS_POWER_THROTTLING_STATE pts{};
+    pts.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    pts.ControlMask = PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+    pts.StateMask = 0;
+    SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &pts, sizeof(pts));
+  }
+#endif
 
   HANDLE mutex = nullptr;
   if (opt.replay.empty()) {

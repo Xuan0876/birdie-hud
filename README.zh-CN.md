@@ -7,7 +7,7 @@
 <p align="center"><img src="res/readme/landing.webp" alt="进近最后 17 秒：跑道框、接地区标志、拉平、接地" width="960"></p>
 <p align="center"><sub>实时盖在 MSFS 2024 上，不是后期加的。Fenix A321 SL IAE，温州龙湾（ZSWZ）03 号跑道夜间 ILS 进近最后 17 秒：跑道框贴住真实道边，接地区标志压在跑道的瞄准点喷漆上，150 fpm 接地。</sub></p>
 
-Birdie（小鸟）是微软模拟飞行 2024 的平视显示器（HUD）覆盖层。核心符号是飞行路径矢量，即"小鸟"：它标出飞机实际飞去的方向，补上 2D 屏幕判断下滑道和接地点时缺少的那条线索。围绕小鸟，Birdie 画出与外界景物对齐的保形符号（地平线、俯仰梯、航向刻度、下滑参考线、带接地区标志的跑道轮廓），以及固定在机体上的仪表（速度带、高度带、升降速度、坡度刻度、无线电高度、拉平提示）。
+Birdie（小鸟）是微软模拟飞行 2024 的平视显示器（HUD）覆盖层。核心符号是飞行路径矢量，即"小鸟"：它标出飞机实际飞去的方向，补上 2D 屏幕判断下滑道和接地点时缺少的那条线索。围绕小鸟，Birdie 画出与外界景物对齐的保形符号（地平线、俯仰梯、航向刻度、下滑参考线、带接地区标志的跑道轮廓、跑道延长中线与跑道航向标），以及固定在机体上的仪表（速度带、高度带、升降速度、坡度刻度、无线电高度、几何中线偏移菱形、空客双箭头拉平提示与对称能量尖括号）。
 
 符号有四套预设：空客（默认）、波音、战斗机、极简；每个元素的样式、大小和位置都能单独设置，颜色、字体、线宽和辉光也可以调。
 
@@ -16,7 +16,7 @@ Birdie（小鸟）是微软模拟飞行 2024 的平视显示器（HUD）覆盖�
 
 它是一个独立的透明窗口，鼠标点击会穿透它，用 GPU（Direct2D + DirectComposition）绘制。不往模拟器里注入任何东西，数据全部来自 SimConnect。另有可选的工具栏面板，飞行中就能调。
 
-> **状态：2.0.0-beta.2 测试中，稳定版是 1.0.0。** 1.0.0 在 21:9 屏幕上用 FSLabs A321、Fenix A321、FlyByWire A32NX 和 C152 实飞过，16:9 也核实过。其他屏幕比例和机型应该能用，但测得少，欢迎反馈。
+> **状态：2.0.0-beta.3 测试中，稳定版是 1.0.0。** 1.0.0 在 21:9 屏幕上用 FSLabs A321、Fenix A321、FlyByWire A32NX 和 C152 实飞过，16:9 也核实过。其他屏幕比例和机型应该能用，但测得少，欢迎反馈。
 
 ## 下载
 
@@ -34,7 +34,7 @@ Birdie（小鸟）是微软模拟飞行 2024 的平视显示器（HUD）覆盖�
 - **Ctrl+Alt+Insert** 显示 / 隐藏 HUD（设置里可以改）。进驾驶舱视角就显示；也可以设成起飞滑跑时才出现、巡航高度时自动隐藏（细调 → 自动显示 / 隐藏）。
 - 所有设置都在一个页面里：点符号图标开关它，三条刻度（大小、亮度、下滑角），再加一个折起来的"细调"。同一个页面可以在桌面上打开（Birdie 自己的窗口，WebView2），也可以选装到**模拟器里**的工具栏：细调 → 游戏内面板 → 安装，写进从 `UserCfg.opt` 找到的 Community 文件夹（商店版 / Steam 版都行）；新版 Birdie 启动时会自动更新已装的面板。
 
-Birdie 和面板之间用 127.0.0.1:47820 的 WebSocket 通信（外网访问不到，其他网站也连不上）。设置和日志在 `%APPDATA%\Birdie\`。
+Birdie 和面板之间用 127.0.0.1 本机 WebSocket 通信（默认端口 47820，被占用时自动切换备选端口；外网访问不到，其他网站也连不上）。设置和日志在 `%APPDATA%\Birdie\`。
 
 ## 范围
 
@@ -77,8 +77,8 @@ Birdie 暂时不接受 PR；欢迎通过 [Issue](https://github.com/Xuan0876/bir
 
 ## 署名
 
-Birdie 由 **Naux** 制作，与 **Claude Opus 5.5**（Anthropic）协作完成。
+Birdie by **Naux**。
 
 ## 许可证
 
-GPL-3.0-only，见 [LICENSE](LICENSE)。HUD 几何参考 FlyByWire A32NX HUD（GPL-3.0）；详情和其他第三方说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。与 Microsoft、Asobo、Parallel 42、FlyByWire Simulations、FSLabs、Fenix Simulations 均无关联。
+Copyright (C) 2026 Naux。按 GPL-3.0-only 并附 §7(b)/(c) 署名保留条款发布，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。任何衍生作品或嵌入 Birdie 原创代码/功能的软件，须在源码声明及界面的适当法律声明中保留作者 **Naux** 的署名。HUD 几何参考 FlyByWire A32NX HUD（GPL-3.0）；详情和其他第三方说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。与 Microsoft、Asobo、Parallel 42、FlyByWire Simulations、FSLabs、Fenix Simulations 均无关联。

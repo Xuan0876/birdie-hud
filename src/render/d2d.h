@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // GPU renderer: a click-through, topmost, transparent popup window whose content is a DirectComposition swap chain
 // drawn with Direct2D / DirectWrite (DWM composites it with per-pixel alpha). The same drawing code renders into
 // memory for the parity tests.
@@ -51,6 +51,16 @@ class D2DRenderer {
 
   // Draw one frame into the window (empty list = clear). Recreates the device after a loss.
   bool frame(const hud::CommandList& cl);
+  // True if the swap chain can accept a new frame without blocking on the GPU / DWM.
+  bool ready() const;
+  // Waitable handle signaled when the GPU / DWM finishes the previous frame (nullptr if unavailable).
+  void* wait_handle() const;
+  // Call after WaitForMultipleObjects returned WAIT_OBJECT_0 for wait_handle() (which consumes the semaphore).
+  void mark_ready();
+  // True if the last frame presented to the window was empty (transparent).
+  bool blank() const;
+  // Diagnostic summary for the startup log ("gpu prio 7, waitable", ...).
+  std::string info() const;
   // Draw into a w x h bitmap; out = premultiplied BGRA rows (w * h * 4 bytes).
   bool render_to_memory(const hud::CommandList& cl, int w, int h, std::vector<std::uint8_t>& out);
 

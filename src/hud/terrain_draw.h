@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Terrain on the HUD: the skyline / ridge lines as HUD strokes, the green fill as render op 11.
 // The app points current() at the latest terrain (terrain/terrain.h TerrainWorker) before build_scene.
 #pragma once

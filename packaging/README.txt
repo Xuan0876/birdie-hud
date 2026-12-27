@@ -50,10 +50,13 @@ MSFS 2024 的 HUD 叠加层 · A HUD overlay for Microsoft Flight Simulator 2024
   - 反馈：{repo}/issues
 
 作者
-  Naux，与 Claude Opus 5.5（Anthropic）协作完成。
+  Birdie by Naux.
 
 许可
-  Birdie 是自由软件，按 GNU 通用公共许可证第 3 版（GPL-3.0）发布，见 LICENSE.txt；不提供任何担保。
+  Copyright (C) 2026 Naux.
+  Birdie 是自由软件，按 GNU 通用公共许可证第 3 版（GPL-3.0）并附 §7(b)/(c) 署名保留条款发布，
+  见 LICENSE.txt 与 NOTICE.txt；不提供任何担保。衍生作品或嵌入 Birdie 原创代码/功能的软件，
+  须在源码声明与界面法律声明中保留作者 Naux 的署名。
   源代码：{repo}
   第三方组件的许可见 THIRD_PARTY_NOTICES.md 和 licenses 文件夹。
   地形（默认关）用的高程数据由 Birdie 在你的电脑上下载，不随软件分发：
@@ -112,11 +115,14 @@ When something goes wrong
   - Reports: {repo}/issues
 
 Credits
-  Birdie by Naux, built together with Claude Opus 5.5 (Anthropic).
+  Birdie by Naux.
 
 License
-  Birdie is free software under the GNU General Public License, version 3 (GPL-3.0), see LICENSE.txt;
-  it comes with no warranty. Source code: {repo}
+  Copyright (C) 2026 Naux.
+  Birdie is free software under the GNU General Public License, version 3 (GPL-3.0) with §7(b)/(c)
+  author-attribution terms, see LICENSE.txt and NOTICE.txt; it comes with no warranty. Derivative
+  works or software embedding Birdie's original code or features must preserve author credit to Naux
+  in source notices and Appropriate Legal Notices. Source code: {repo}
   Third-party licenses: THIRD_PARTY_NOTICES.md and the licenses folder.
   Terrain (off by default) uses heights that Birdie downloads on your computer; none ship with it:
   produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH

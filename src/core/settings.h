@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // User settings. JSON keys are the reference implementation's (overlay.py DEFAULTS), minus the FD ones
 // (flight director = phase 3, not in this program).
 #pragma once
@@ -56,10 +56,21 @@ struct Settings {
   // nothing. false = the reference's: ++ when flatter, nothing when steeper, so the cue vanished from ~30 ft (the
   // target flattens before the pilot does) until the flare was nearly done. The parity test uses false.
   bool flare_pull = true;
+  // Flare cue look (hud/scene.cpp): "arrows" (Airbus A320 dual up-arrows on wings), "arrows_float" (floating above
+  // wings), or "plus" (blinking +/++ above tail; parity test uses "plus").
+  std::string sty_flare = "arrows";
   // Touchdown zone marks on the runway outline (core/runway.h touchdown_marks): rule "icao" or "faa"; what:
   // "aim" (aiming point + where the zone ends), "full" (+ the zone bars), "end" (only where it ends).
   bool show_tdz = true;
   std::string tdz_rule = "icao", tdz_style = "aim";
+  // Short-final lateral alignment cues, driven by the picked runway's geometry (anchored at the landing threshold,
+  // including displaced thresholds):
+  //   show_rwy_cl  : conformal extended centreline ahead of the threshold + lighter dashed centreline along the runway
+  //   show_loc     : bottom 4-dot LOC diamond (0.8 deg/dot far -> half runway width near; auto-hides below 50 ft RA)
+  //   show_rwy_hdg : conformal runway true heading triangle on the horizon
+  bool show_rwy_cl = true;
+  bool show_loc = true;
+  bool show_rwy_hdg = true;
   std::string language;  // "" = follow Windows, "zh-CN", "en"
   std::string ui_style = "tool";  // the panel's look: "tool", "light", "dusk" (birdie.css)
   // Where the HUD's camera comes from (core/camera.h): "chaseplane" (ChasePlane's L-vars) or "msfs" (the sim's own
@@ -91,13 +102,14 @@ struct Settings {
   double hdg_dy = 0;      // the heading arc / tape (not the marks on the horizon)
   double text_size = 1.0, line_w = 1.0;
   // Element styles (hud/scene.cpp): which drawing of each symbol.
-  std::string sty_fpv = "airbus";     // airbus boeing fighter minimal ring cross
+  std::string sty_fpv = "airbus";     // airbus diamond boeing fighter minimal ring cross
   std::string sty_speed = "airbus";   // airbus boeing box
   std::string sty_alt = "airbus";     // airbus boeing box
   std::string sty_vs = "needle";      // needle digital
   std::string sty_ladder = "airbus";  // airbus boeing fighter minimal
   std::string sty_hdg = "horizon";    // horizon arc tape
   std::string sty_roll = "airbus";    // airbus (A320 HUD) boeing bottom; a32nx (FlyByWire PFD, parity only)
+  bool show_energy = true;            // Airbus symmetric inward energy chevrons (> <) outside both wings
   bool show_accel = false;            // flight path acceleration caret beside the bird (Boeing HGS)
   std::string hud_font = "bahnschrift";  // bahnschrift consolas segoe narrow
   // Colour and finish.

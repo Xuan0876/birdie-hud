@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // The panel's link to Birdie (S5): a tiny HTTP + WebSocket server on 127.0.0.1 only, polled from the main loop
 // (no threads). WebSocket clients get JSON state messages; plain GET requests are answered with the panel's own
 // files, so the same page also opens in a desktop browser (tray: Open panel) when the sim is not running.
@@ -32,8 +32,8 @@ class PanelServer {
   // The page's files by relative name ("birdie.html", "fonts/x.ttf"); nullopt = 404.
   using Files = std::function<std::optional<std::string_view>(const std::string& rel)>;
 
-  // Listens on 127.0.0.1, trying first_port .. first_port + tries - 1.
-  bool start(Files files, uint16_t first_port, int tries, std::string* err);
+  // Listens on 127.0.0.1, trying the candidate ports in order.
+  bool start(Files files, const std::vector<uint16_t>& ports, std::string* err);
   bool running() const { return listen_ != INVALID_SOCKET; }
   uint16_t port() const { return port_; }
   HANDLE event() const { return event_; }  // signalled on socket activity; poll() resets it

@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Birdie's own settings window (tray: Open panel). A borderless, square-cornered window that shows the panel page
 // (the same birdie.html as the MSFS toolbar panel, served by PanelServer on 127.0.0.1) in WebView2, so the page
 // keeps talking to Birdie over the same WebSocket. The page has no title bar of its own drawn by Windows: its head

@@ -64,8 +64,8 @@ HUD_SHOTS = [
 # numbered callouts on hud.png: (number, circle x, y, points at x, y) in the cropped picture's px, placed by eye.
 # The manual's legend uses the same numbers.
 CALLOUTS = [
-    (1, 560, 385, 462, 326), (2, 590, 278, 514, 312), (3, 326, 280, 400, 312), (4, 454, 405, 454, 352),
-    (5, 650, 365, 650, 329), (6, 668, 478, 612, 458), (7, 535, 236, 484, 318), (8, 300, 222, 300, 262),
+    (1, 560, 385, 454, 326), (2, 608, 268, 526, 322), (3, 275, 294, 382, 322), (4, 454, 412, 454, 354),
+    (5, 650, 365, 650, 329), (6, 668, 478, 612, 458), (7, 520, 224, 492, 312), (8, 300, 222, 300, 262),
     (9, 680, 222, 645, 268), (10, 250, 430, 340, 374), (11, 380, 585, 432, 546), (12, 515, 176, 470, 196),
     (13, 600, 50, 509, 83), (14, 58, 360, 128, 330), (15, 130, 100, 210, 140), (16, 672, 388, 728, 372),
     (17, 800, 462, 742, 442), (18, 858, 322, 802, 340),
@@ -148,7 +148,7 @@ class PreviewServer:
 
 def panel_picture(port, query, out, scale=2, max_h=0):
     """Headless Edge, tall window; the page sits at the left (preview.js): crop its width, trim the empty bottom."""
-    edge(["--hide-scrollbars", f"--force-device-scale-factor={scale}", "--window-size=600,1400",
+    edge(["--hide-scrollbars", f"--force-device-scale-factor={scale}", "--window-size=600,1700",
           "--virtual-time-budget=8000", f"--screenshot={out}", f"http://127.0.0.1:{port}/birdie.html?{query}"], out, 90)
     im = Image.open(out).convert("RGB")
     im = im.crop((0, 0, PANEL_W * scale, im.height))

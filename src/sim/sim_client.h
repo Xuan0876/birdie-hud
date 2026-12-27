@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // SimConnect connection: the per-frame state definition (core/state.h kVars) and the airport / runway facility
 // requests (reference: overlay.py run_live, runways.py FacilityClient).
 #pragma once
@@ -88,9 +88,18 @@ class SimClient {
   struct Airport {
     double lat, lon, alt;
   };
+  struct PendingRunway {
+    unsigned long unique_id = 0;
+    RunwayRecord rec{};
+    int pavements = 0;  // 0 -> PRIMARY_THRESHOLD, 1 -> SECONDARY_THRESHOLD
+  };
+  struct PendingAirport {
+    std::string icao;
+    std::vector<PendingRunway> runways;
+  };
   std::map<std::string, Airport> airports_;
   std::map<std::string, std::deque<Runway>> ends_;  // deque: pointers stay valid while it grows
-  std::map<unsigned long, std::string> pending_;    // request id -> icao
+  std::map<unsigned long, PendingAirport> pending_; // request id -> in-flight airport + runway threshold children
   unsigned long next_req_ = 0;
 
   void poll_camera(const Events& ev);

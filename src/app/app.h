@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // The resident program: SimConnect, overlay window, tray icon, hotkeys, the panel server (reference: overlay.py run_live).
 #pragma once
 
@@ -57,7 +57,7 @@ class App {
   void place();
   void on_state(SimState s);
   void replay_step();
-  void redraw();
+  bool redraw();
   bool compute_why();
   void say(const std::wstring& text, double secs = 2.5);
   void calibrate_ra();
@@ -201,6 +201,7 @@ class App {
   double hk_capture_until_ = 0;             // the panel is recording a combo: no hotkeys until then
   PanelServer panel_;
   PanelServer::Events panel_events_;
+  std::string panel_err_;   // why start_panel() failed, if !panel_.running()
   std::string panel_sent_;  // last state message, to send only changes
   std::vector<std::filesystem::path> community_;  // MSFS Community folders found (usually one)
   ingame::State ingame_ = ingame::State::kNone;   // the first one that has something, else kNone
@@ -227,7 +228,8 @@ class App {
   double focus_until_ = 0;
 
   // stats for the periodic log line
-  int n_frames_ = 0, n_msgs_ = 0;
+  int n_frames_ = 0, n_msgs_ = 0, n_gpu_skip_ = 0;
+  bool paint_pending_ = false;  // a redraw was deferred while the previous GPU / DWM frame finished
   double build_ms_ = 0, paint_ms_ = 0, t_stat_ = 0, last_print_ = 0;
   int gfx_err_reported_ = 0;
 

@@ -30,7 +30,7 @@
     </div>
   </div>
   <div class="foot">
-    Birdie by Naux, built together with Claude Opus 5.5 (Anthropic) · GPL-3.0<br>
+    Birdie by Naux · Copyright (C) 2026 Naux · GPL-3.0<br>
     https://github.com/Xuan0876/birdie-hud · {{date}}
   </div>
 </section>
@@ -40,8 +40,8 @@
 <p>Its core symbol is the <b>flight path vector</b>, the "bird": it marks where the aircraft is actually going. A flat screen makes the glide path and the touchdown point hard to judge; the bird supplies that cue. Put the bird on the runway's aiming point and that is where the aircraft is heading.</p>
 <p>Around the bird, Birdie draws two kinds of symbols:</p>
 <ul>
-  <li><b>Conformal symbols</b>, registered to the outside view: horizon, heading scale, pitch scale, glide reference line, runway outline and touchdown-zone marks. They sit on the real horizon and runway and move with the view.</li>
-  <li><b>Airframe-fixed instruments</b>: speed and altitude tapes, vertical speed, bank scale, radio altitude, the flare cue and more.</li>
+  <li><b>Conformal symbols</b>, registered to the outside view: horizon, heading scale, pitch scale, glide reference line, runway outline, touchdown-zone marks, extended centreline and runway heading mark. They sit on the real horizon and runway and move with the view.</li>
+  <li><b>Airframe-fixed instruments</b>: speed and altitude tapes, vertical speed, bank scale, radio altitude, geometric LOC diamond, energy chevrons, the flare cue and more.</li>
 </ul>
 <p>It looks like an Airbus HUD by default. Boeing, fighter and minimal presets are one click away, and every element's style, size, position and colour can be set on its own (chapter 7). Two more things are there if you want them, both off by default: a background tint inside the HUD (chapter 7) and the terrain drawn on the HUD (chapter 8).</p>
 <div class="note">Birdie does one thing: the HUD.</div>
@@ -102,7 +102,7 @@
   <tr><td class="nb">17</td><td class="k">Baro</td><td>Under the altitude tape: pressure setting (hPa). With “Radio altitude under the bird” off, the radio altitude shows here too.</td></tr>
   <tr><td class="nb">18</td><td class="k">Vertical speed needle</td><td>Right of the altitude tape; the figure is hundreds of ft/min.</td></tr>
 </table>
-<p class="small">Each symbol can be switched on or off on the Symbols page of the settings window (chapter 6).</p>
+<p class="small">In addition, the Airbus preset shows symmetric <b>energy chevrons</b> (<code>&gt; &lt;</code> outside the bird wings: above when accelerating, below when slowing) and short-final <b>lateral alignment cues</b> (extended runway centreline, horizon runway heading triangle, and bottom 4-dot geometric LOC diamond; chapter 4). All 21 symbols can be switched on or off individually on the Symbols page (chapter 6).</p>
 
 <h2><span class="n">4</span>Approach and landing</h2>
 <h3>Put the bird on the aiming point</h3>
@@ -116,14 +116,22 @@
 </ul>
 <p>Show "Aiming point + end" (default), "All marks" or "End only". The end is a pair of short solid blocks across the runway edges.</p>
 <div class="note">Known issue: on some runways Birdie's aiming point marks sit about half a mark along the runway from the scenery's white blocks.</div>
+<h3>Short-final lateral alignment</h3>
+<p>Alongside the runway outline, Birdie draws three geometry-driven lateral alignment cues from the picked runway (each switchable on its own):</p>
+<ul>
+  <li><b>Runway centreline</b>: a conformal dashed line extending 2 km ahead of the threshold (tighter dashes close in) plus a lighter dashed line along the runway surface, making lateral drift obvious on short final.</li>
+  <li><b>LOC diamond</b>: a 4-dot hollow diamond at the bottom of the HUD, scaling smoothly from 0.8°/dot beyond 1.5 NM to half the runway width per dot at the threshold (clipping to a half-diamond past ±2.1 dots). Hides automatically below 50 ft RA or on the ground, and shifts upward to clear the Boeing compass arc or fighter bank scale.</li>
+  <li><b>Runway heading</b>: a hollow inverted triangle on the true horizon marking the runway true heading, so in a crosswind you can compare your track directly against the runway.</li>
+</ul>
+<div class="note">Displaced thresholds are supported: following real-aircraft HUD conventions, the runway outline frames the available landing area (landing threshold to stop end), and touchdown-zone marks, centrelines and the geometric LOC diamond all measure from the landing threshold.</div>
 <h3>Flare cue</h3>
-<p>Below 50 ft (adjustable) a cue blinks above the bird. It compares your flight path angle with an ideal flare: start at 40 ft and reach −0.5° at 10 ft (all three adjustable, chapter 6, Symbol details).</p>
+<p>Below 50 ft (adjustable) a flare cue appears by the bird. It compares your flight path angle with an ideal flare: start at 40 ft and reach −0.5° at 10 ft (all three adjustable, chapter 6, Symbol details). The default look is Airbus dual wing up-arrows; you can switch to floating arrows or classic <code>+ / ++</code> under Symbol details.</p>
 <div class="flare">
-  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="74" r="11"/><path d="M69 74H47M91 74H113M80 63V51"/><path d="M73 32H87M80 25V39"/></g></svg>+ on the profile: hold it</div>
-  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="74" r="11"/><path d="M69 74H47M91 74H113M80 63V51"/><path d="M57 32H71M64 25V39M89 32H103M96 25V39"/></g></svg>++ still steep: keep pulling</div>
-  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="74" r="11"/><path d="M69 74H47M91 74H113M80 63V51"/></g></svg>Nothing: flatter than the profile, stop pulling</div>
+  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="76" r="11"/><path d="M69 76H47M91 76H113M80 65V52"/><path d="M58 75V44M52 52L58 44L64 52M102 75V44M96 52L102 44L108 52"/></g></svg>Steady arrows: on the profile, hold it</div>
+  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="76" r="11"/><path d="M69 76H47M91 76H113M80 65V52"/><path d="M58 75V44M52 52L58 44L64 52M102 75V44M96 52L102 44L108 52" stroke-dasharray="6 4"/><path d="M58 34V27M102 34V27M46 40L41 35M114 40L119 35" stroke-width="2"/></g></svg>Blinking arrows: still steep, keep pulling</div>
+  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="76" r="11"/><path d="M69 76H47M91 76H113M80 65V52"/></g></svg>Nothing: flatter than the profile, stop pulling</div>
 </div>
-<p>"On the profile" means within the on-profile band, set under Symbol details (±0.3° by default). On sloped runways the slope is taken out first.</p>
+<p>"On the profile" means within the on-profile band, set under Symbol details (±0.3° by default); in classic <code>+ / ++</code> mode, <code>+</code> is on profile and <code>++</code> means still steep. On sloped runways the slope is taken out first.</p>
 <h3>Crosswind mode</h3>
 <div class="side">
   <img src="img/crosswind.png" alt="">
@@ -178,12 +186,12 @@
   <img src="img/panel-symbols.en.png" alt="">
   <div>
     <h3>Symbols</h3>
-    <p>Seventeen symbols in three groups: flight path (bird, path angle, vertical speed, radio altitude, flare cue, glide line), sky &amp; ground (horizon, heading, pitch marks, runway, touchdown zone) and instruments (nose mark, speed, altitude, VS needle, bank, ground speed &amp; wind).</p>
+    <p>Twenty-one symbols in three groups: flight path (bird, path angle, vertical speed, radio altitude, flare cue, energy cues, glide line), sky &amp; ground (horizon, heading, pitch marks, runway, touchdown zone, centreline, LOC diamond, runway heading) and instruments (nose mark, speed, altitude, VS needle, bank, ground speed &amp; wind).</p>
     <p>Tap one to switch it. Hover a symbol and its stroke lights up on the HUD while the rest dims.</p>
     <p><b>Symbol details</b>: under the icons, a few symbols have settings of their own, each under its small icon; while that symbol is off its part dims but still works.</p>
     <table>
       <tr><td class="k">Touchdown</td><td>The rule (ICAO / FAA) and what to show (aiming point + end / all marks / end only), chapter 4.</td></tr>
-      <tr><td class="k">Flare cue</td><td>The on-profile band (±0.3° by default), cue from (50 ft), flare starts at (40 ft), flare ends at (10 ft), path angle at touchdown (−0.5°).</td></tr>
+      <tr><td class="k">Flare cue</td><td>Style (dual arrows / floating arrows / + / ++), the on-profile band (±0.3° by default), cue from (50 ft), flare starts at (40 ft), flare ends at (10 ft), path angle at touchdown (−0.5°).</td></tr>
       <tr><td class="k">Pitch marks</td><td>Long marks every: off, 3°, 5° (default), 6°, 10°.</td></tr>
       <tr><td class="k">Radio alt</td><td>The height below which it shows under the bird, 2,500 ft by default.</td></tr>
       <tr><td class="k">Overall · display latency</td><td>The HUD is always a little behind the sim picture. These milliseconds extrapolate the attitude forward to hide it. If the HUD lags in turns, add some (0–150 ms, 0 by default).</td></tr>
@@ -205,14 +213,14 @@
   <div>
     <h3>Symbols, one by one</h3>
     <table>
-      <tr><td class="k">Flight path symbol</td><td>Airbus, Boeing, Fighter, Minimal, Ring, Cross</td></tr>
+      <tr><td class="k">Flight path symbol</td><td>Airbus, Diamond, Boeing, Fighter, Minimal, Ring, Cross</td></tr>
       <tr><td class="k">Speed / Altitude</td><td>Airbus (tape), Boeing (tape + box), Box only</td></tr>
       <tr><td class="k">Vertical speed</td><td>Needle, Number</td></tr>
       <tr><td class="k">Pitch scale</td><td>Airbus, Boeing, Fighter, Minimal</td></tr>
       <tr><td class="k">Heading</td><td>On the horizon, Compass arc, Top tape</td></tr>
       <tr><td class="k">Bank</td><td>Airbus, Boeing, Bottom</td></tr>
     </table>
-    <p>"Acceleration caret (Boeing)" puts a caret by the bird's left wing; above the wing means gaining speed.</p>
+    <p>"Acceleration caret (Boeing)" puts a single caret by the bird's left wing (above the wing means gaining speed), switching automatically with the Airbus symmetric energy chevrons.</p>
     <h3>Colour &amp; line</h3>
     <p>Colour (green, soft green, lime, white, cyan, amber, magenta or your own), font (Bahnschrift, Consolas, Segoe UI, Arial Narrow), outline (a dark edge under every stroke, for bright backgrounds) and glow.</p>
   </div>
@@ -322,6 +330,7 @@
   <tr><td class="k">HUD lags in turns</td><td>Add display latency (chapter 6, Symbol details), 10–20 ms at a time.</td></tr>
   <tr><td class="k">No bird in the toolbar</td><td>Restart the sim after installing the in-sim panel; check its state and folder under Fine tuning → In-sim panel.</td></tr>
   <tr><td class="k">A hotkey does nothing</td><td>Another program may use it; pick another one on the Hotkeys page.</td></tr>
+  <tr><td class="k">Settings panel server could not start</td><td>Port 47820 and the fallback port bands are all in use or blocked by security software. Restart Birdie; if it persists, check <code>birdie.log</code>.</td></tr>
 </table>
 <h3>Log and reports</h3>
 <p>The log is <code>%APPDATA%\Birdie\birdie.log</code> (Fine tuning → Log opens it); the settings are <code>settings.json</code> in the same folder. Report problems at https://github.com/Xuan0876/birdie-hud/issues: what you did, what you saw, with the log, the aircraft and your screen size; a screenshot helps.</p>
@@ -343,10 +352,10 @@
   <li>ChasePlane is the default; the MSFS native camera is still beta and may break with a sim update. No flight director yet.</li>
 </ul>
 <h3>License and credits</h3>
-<p>Birdie is free software under the GNU General Public License, version 3 (GPL-3.0), with no warranty. Source: https://github.com/Xuan0876/birdie-hud. The HUD layout follows the FlyByWire A32NX HUD (GPL-3.0); third-party licenses are in <code>THIRD_PARTY_NOTICES.md</code> and the <code>licenses</code> folder of the release.</p>
+<p>Copyright (C) 2026 Naux. Birdie is free software under the GNU General Public License, version 3 (GPL-3.0-only), supplemented with §7(b)/(c) author-attribution terms (see <code>LICENSE.txt</code> and <code>NOTICE.txt</code>), with no warranty. Derivative works or software embedding Birdie's original code or features must preserve author credit to <b>Naux</b> in source notices and Appropriate Legal Notices (such as an About page or license screen), and mark modifications clearly. Source: https://github.com/Xuan0876/birdie-hud. The HUD layout follows the FlyByWire A32NX HUD (GPL-3.0); third-party licenses are in <code>THIRD_PARTY_NOTICES.md</code> and the <code>licenses</code> folder of the release.</p>
 <p>Terrain heights: produced using Copernicus WorldDEM-30 / -90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30, and do not endorse Birdie.</p>
 <p>Microsoft Flight Simulator, ChasePlane, FlyByWire, FSLabs, Fenix, Airbus and Boeing are trademarks of their owners. Birdie is not affiliated with or endorsed by any of them.</p>
-<p>Birdie by Naux, built together with Claude Opus 5.5 (Anthropic).</p>
+<p>Birdie by Naux.</p>
 
 </body>
 </html>

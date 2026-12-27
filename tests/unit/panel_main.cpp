@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Unit tests for the panel link (S5): HTTP request head, WebSocket handshake and frames, allowed origins, and the
 // settings the panel may change.
 #include <cmath>
@@ -168,9 +168,43 @@ void test_settings() {
     const auto b = birdie::settings_from_json({{"tint_color", "red"}, {"tint_edge", 3}, {"tint_alpha", -1}});
     CHECK(b.tint_color == "hud" && b.tint_edge == "feather" && b.tint_alpha == 0);
   }
+  // final alignment cues: on by default, independently toggleable and persisted
+  CHECK(s.show_rwy_cl && s.show_loc && s.show_rwy_hdg);
+  CHECK(apply_panel_set(s, "show_rwy_cl", false) && !s.show_rwy_cl);
+  CHECK(apply_panel_set(s, "show_loc", false) && !s.show_loc);
+  CHECK(apply_panel_set(s, "show_rwy_hdg", false) && !s.show_rwy_hdg);
+  {
+    const auto r = birdie::settings_from_json(birdie::settings_to_json(s));
+    CHECK(!r.show_rwy_cl && !r.show_loc && !r.show_rwy_hdg);
+  }
+  CHECK(apply_panel_set(s, "show_rwy_cl", true) && apply_panel_set(s, "show_loc", true) &&
+        apply_panel_set(s, "show_rwy_hdg", true));
+  // Airbus generic symbols: diamond FPV, dual-arrow / plus flare, symmetric energy chevrons & Boeing accel mutual exclusion
+  {
+    birdie::Settings a;
+    CHECK(a.sty_fpv == "airbus" && a.sty_flare == "arrows" && a.show_energy && !a.show_accel);
+    CHECK(apply_panel_set(a, "sty_flare", "arrows_float") && a.sty_flare == "arrows_float" && a.hud_preset == "airbus");
+    CHECK(apply_panel_set(a, "sty_flare", "plus") && a.sty_flare == "plus");
+    CHECK(!apply_panel_set(a, "sty_flare", "cross") && a.sty_flare == "plus");
+    CHECK(apply_panel_set(a, "show_accel", true) && a.show_accel && !a.show_energy);
+    CHECK(apply_panel_set(a, "show_energy", true) && a.show_energy && !a.show_accel);
+    CHECK(apply_panel_set(a, "show_energy", false) && !a.show_energy);
+    CHECK(apply_panel_set(a, "sty_fpv", "diamond") && a.sty_fpv == "diamond" && a.hud_preset == "custom");
+    CHECK(birdie::apply_preset(a, "boeing") && !a.show_energy && a.show_accel && a.sty_fpv == "boeing");
+    CHECK(birdie::apply_preset(a, "airbus") && a.show_energy && !a.show_accel && a.sty_fpv == "airbus");
+    const auto r = birdie::settings_from_json(birdie::settings_to_json(a));
+    CHECK(r.sty_fpv == "airbus" && r.sty_flare == "plus" && r.show_energy && !r.show_accel);
+    const auto bad = birdie::settings_from_json({{"sty_flare", "bad"}, {"sty_fpv", "bad"}});
+    CHECK(bad.sty_flare == "arrows" && bad.sty_fpv == "airbus");
+  }
   const auto j = birdie::app::panel_settings(s);
   CHECK(j["terrain_look"] == "ridges" && j["terrain_res"] == 90 && j["terrain_on"] == true && !j.contains("terrain_dir"));
-  CHECK(j.size() == 91 && j["tint_color"] == "hud" && j["tint_edge"] == "feather" && j["camera_source"] == "chaseplane" && j["hotkeys"]["toggle"] == "Ctrl+Alt+Insert" && j["sty_fpv"] == "airbus" && j["tdz_rule"] == "icao" && j["show_tdz"] == true && j["ui_style"] == "dusk" && j["auto_hide"] == true && j["auto_show_kt"] == 60 && j["xwind_mode"] == false && j["show_bird_ra"] == true && j["bird_ra_below_ft"] == 1000 && j["show_runway"] == false && j["lead_ms"] == 300 && j["language"] == "en");
+  CHECK(j.size() == 96 && j["sty_flare"] == "arrows" && j["show_energy"] == true &&
+        j["show_rwy_cl"] == true && j["show_loc"] == true && j["show_rwy_hdg"] == true && j["tint_color"] == "hud" &&
+        j["tint_edge"] == "feather" && j["camera_source"] == "chaseplane" && j["hotkeys"]["toggle"] == "Ctrl+Alt+Insert" &&
+        j["sty_fpv"] == "airbus" && j["tdz_rule"] == "icao" && j["show_tdz"] == true && j["ui_style"] == "dusk" &&
+        j["auto_hide"] == true && j["auto_show_kt"] == 60 && j["xwind_mode"] == false && j["show_bird_ra"] == true &&
+        j["bird_ra_below_ft"] == 1000 && j["show_runway"] == false && j["lead_ms"] == 300 && j["language"] == "en");
   CHECK(!j.contains("box_w") && !j.contains("ra_by_aircraft"));
 }
 

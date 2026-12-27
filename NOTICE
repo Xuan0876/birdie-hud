@@ -1,0 +1,18 @@
+Birdie — HUD overlay for MSFS 2024
+Copyright (C) 2026 Naux
+
+This program is licensed under the GNU General Public License, version 3
+(GPL-3.0-only), supplemented with the following Additional Terms under
+Section 7(b) and 7(c) of the GPL-3.0 for original material authored by Naux
+(excluding layout geometry derived from the FlyByWire A32NX HUD):
+
+  1. Preservation of Author Attribution (§7(b)): Any derivative work or
+     software that incorporates or embeds Birdie's original code or
+     features must preserve the copyright notice "Copyright (C) 2026 Naux"
+     and prominently credit "Naux" as the original author of Birdie in its
+     source notices, LICENSE/NOTICE files, and any Appropriate Legal
+     Notices (such as an About page, credits section, or license screen)
+     displayed by its user interface.
+  2. Origin & Modification Notice (§7(c)): Modified or embedded versions
+     must be clearly marked as changed so their behaviour is not
+     misattributed to the original Birdie release by Naux.

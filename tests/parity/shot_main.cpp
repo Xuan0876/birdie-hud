@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // birdie_shot: draws the HUD of a fixture frame with any settings (and any point of an opening / closing) into a PNG
 // with straight alpha, for looking at styles and layouts without the sim (tools/hud_shots.py lays them over the
 // recorded frame).
@@ -54,6 +54,8 @@ int main(int argc, char** argv) {
   std::wstring wm;  // wm=zh / wm=en: the test-build watermark (app/i18n.cpp S::Watermark)
     double p = 1.0;
     std::optional<double> bank;  // bank=<deg>: every row flown at this bank (a look at the roll scale)
+    std::optional<double> cross_m;  // cross_m=<m>: shift the aircraft right of the runway centreline (alignment check)
+    double thr_m = 0.0;          // thr_m=<m>: displaced landing threshold override (visual check)
     bool ground = false;         // ground=1: the last row on the ground (a look at the ground-only symbols)
     for (int i = 4; i < argc; ++i) {
       const std::string a = argv[i];
@@ -64,6 +66,8 @@ int main(int argc, char** argv) {
       else if (k == "p") p = std::stod(v);
       else if (k == "preset") preset = v;
       else if (k == "bank") bank = std::stod(v);
+      else if (k == "cross_m") cross_m = std::stod(v);
+      else if (k == "thr_m") thr_m = std::stod(v);
       else if (k == "ground") ground = v == "1";
       else if (k == "wm") wm = v == "zh" ? L"Birdie 测试版" : L"Birdie beta";
       else {
@@ -86,7 +90,7 @@ int main(int argc, char** argv) {
         const auto eq = a.find('=');
         if (eq == std::string::npos) continue;
         const std::string k = a.substr(0, eq);
-        if (k != "anim" && k != "p" && k != "preset" && k != "wm" && k != "bank" && k != "ground") birdie::set_look_value(set, k, keep[k]);
+        if (k != "anim" && k != "p" && k != "preset" && k != "wm" && k != "bank" && k != "cross_m" && k != "thr_m" && k != "ground") birdie::set_look_value(set, k, keep[k]);
       }
     }
     const auto runway = [&]() -> std::optional<birdie::Runway> {
@@ -94,7 +98,7 @@ int main(int argc, char** argv) {
       const json& r = meta["runway"];
       return birdie::make_runway("TEST", num(r.at("lat")), num(r.at("lon")), num(r.at("alt_m")),
                                  num(r.at("landing_hdg_true")), num(r.at("length_m")), num(r.at("width_m")),
-                                 r.at("name").get<std::string>());
+                                 r.at("name").get<std::string>(), 0.0, thr_m);
     }();
     const double W = meta.at("client_px")[0].get<double>(), H = meta.at("client_px")[1].get<double>();
     const double hz = meta.at("input").value("hz", 30.0);
@@ -106,6 +110,12 @@ int main(int argc, char** argv) {
     for (size_t row = 0; row <= ck.row; ++row) {
       s = state_from_row(fx, row);
       if (bank) s.bank_deg = *bank;
+      if (cross_m && runway) {
+        const double hr = birdie::rad(runway->hdg);
+        const auto ll = birdie::offset_latlon(s.lat, s.lon, *cross_m * std::cos(hr), -*cross_m * std::sin(hr));
+        s.lat = ll.x;
+        s.lon = ll.y;
+      }
       if (ground && row == ck.row) s.on_ground = 1;
       model.update(s, static_cast<double>(row) / hz);
     }

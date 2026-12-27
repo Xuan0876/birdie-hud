@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Runway heights before the wheels are on the pavement.
 //
 // The facility ALTITUDE MSFS gives for a runway can be metres off the surface the scenery actually has (ZULS 11/22:

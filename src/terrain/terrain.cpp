@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "terrain/terrain.h"
 
 #include <windows.h>
@@ -430,6 +430,14 @@ void TerrainWorker::stop() {
   nearby_.clear();
 }
 
+void TerrainWorker::clear() {
+  std::lock_guard<std::mutex> lk(mu_);
+  have_req_ = false;
+  out_.reset();
+  nearby_.clear();
+  status_.clear();
+}
+
 void TerrainWorker::update(double lat, double lon, double alt_m, double hdg_true, double ground_m,
                            const RidgeParams& rp) {
   {
@@ -466,7 +474,10 @@ void TerrainWorker::run() {
       std::unique_lock<std::mutex> lk(mu_);
       cv_.wait_for(lk, std::chrono::milliseconds(250), [&] { return stop_ || have_req_; });
       if (stop_) return;
-      if (!have_req_) continue;
+      if (!have_req_) {
+        done.reset();
+        continue;
+      }
       r = req_;
     }
     const double t = now_s();

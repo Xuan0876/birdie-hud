@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // The in-sim toolbar panel (panel/birdie-panel), carried inside Birdie.exe: the build puts every file of the package
 // into the exe's resources (CMakeLists: panel_pack.rc), so one exe serves the settings page on 127.0.0.1 and can
 // install, update or remove the package in the MSFS 2024 Community folder. Optional: Birdie works without it.

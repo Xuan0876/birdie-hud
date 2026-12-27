@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "app/i18n.h"
 
 #include <windows.h>
@@ -106,6 +106,9 @@ const Pair kStrings[] = {
     {S::FirstRunHello,
      L"Birdie 在托盘里：单击小鸟打开设置，右键是菜单。",
      L"Birdie lives in the tray: click the bird for the settings, right-click for the menu."},
+    {S::PanelStartFailedFmt,
+     L"设置面板服务没能启动，可能是本地端口被其他程序占用或被安全软件拦截。\n\n原因：%ls\n\n请退出后重新打开 Birdie；如仍无法打开，请查看日志。要现在打开设置和日志文件夹吗？",
+     L"The settings panel server could not start — local ports may be in use or blocked by security software.\n\nReason: %ls\n\nTry restarting Birdie; if this keeps happening, check birdie.log. Open the settings and log folder now?"},
     {S::IngameUpdated,
      L"游戏内面板已换成这一版。模拟器开着的话，重启后生效。",
      L"The in-sim panel now matches this version. If the sim is running, it takes effect after a restart."},

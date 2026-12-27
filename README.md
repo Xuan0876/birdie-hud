@@ -10,8 +10,9 @@
 Birdie is a head-up display overlay for Microsoft Flight Simulator 2024. Its core symbol is the flight path vector
 (the "bird"), which marks where the aircraft is actually going — the cue a flat screen lacks when judging the glide
 path and touchdown point. Around it Birdie draws conformal symbols registered to the outside view (horizon, pitch
-ladder, heading scale, glide-path reference line, runway outline with touchdown-zone marks) and airframe-fixed
-instruments (speed, altitude and vertical-speed tapes, bank scale, radio altitude, flare cue).
+ladder, heading scale, glide-path reference line, runway outline with touchdown-zone marks, extended centreline and
+runway heading mark) and airframe-fixed instruments (speed, altitude and vertical-speed tapes, bank scale, radio
+altitude, geometric LOC diamond, Airbus dual-arrow flare cue and symmetric energy chevrons).
 
 The symbology has four presets — Airbus (default), Boeing, fighter and minimal — and every element's style, size
 and position can be set on its own, as can colour, font, line width and glow.
@@ -22,7 +23,7 @@ and position can be set on its own, as can colour, font, line width and glow.
 It is an external, transparent, click-through window rendered on the GPU (Direct2D + DirectComposition). Nothing is
 injected into the simulator; data comes from SimConnect. An optional toolbar panel lets you adjust it in flight.
 
-> **Status: 2.0.0-beta.2 in testing; the stable release is 1.0.0.** 1.0.0 was flown with the FSLabs A321, Fenix A321, FlyByWire A32NX and the C152 on a 21:9 screen, and checked on 16:9.
+> **Status: 2.0.0-beta.3 in testing; the stable release is 1.0.0.** 1.0.0 was flown with the FSLabs A321, Fenix A321, FlyByWire A32NX and the C152 on a 21:9 screen, and checked on 16:9.
 > Other screen shapes and aircraft should work but are less tested — reports welcome.
 
 ## Download
@@ -50,7 +51,7 @@ run `Birdie.exe`. The `README.txt` inside covers install, use, upgrade and unins
   **in the sim** from the toolbar: *Fine tuning → In-sim panel → Install* writes the package to your Community
   folder (found from `UserCfg.opt`, Store or Steam), and a newer Birdie updates it when it starts.
 
-Birdie talks to the panel over a WebSocket on 127.0.0.1:47820 — never reachable from the network; other websites are
+Birdie talks to the panel over a WebSocket on 127.0.0.1 (port 47820 by default, with automatic fallback ports) — never reachable from the network; other websites are
 refused. Settings and the log live in `%APPDATA%\Birdie\`.
 
 ## Scope
@@ -107,10 +108,8 @@ For now Birdie does not accept pull requests; bug reports and ideas are welcome 
 
 ## Credits
 
-Birdie by **Naux**, built together with **Claude Opus 5.5** (Anthropic).
+Birdie by **Naux**.
 
 ## License
 
-GPL-3.0-only — see [LICENSE](LICENSE). The HUD geometry follows the FlyByWire A32NX HUD (GPL-3.0); details and other
-third-party notes in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Not affiliated with Microsoft, Asobo,
-Parallel 42, FlyByWire Simulations, FSLabs or Fenix Simulations.
+Copyright (C) 2026 Naux. GPL-3.0-only with §7(b)/(c) author-attribution terms — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Derivative works or software embedding Birdie's original code or features must preserve author credit to **Naux** in source notices and Appropriate Legal Notices. The HUD geometry follows the FlyByWire A32NX HUD (GPL-3.0); details and other third-party notes in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Not affiliated with Microsoft, Asobo, Parallel 42, FlyByWire Simulations, FSLabs or Fenix Simulations.

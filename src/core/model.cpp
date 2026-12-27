@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "core/model.h"
 
 #include <algorithm>
@@ -142,6 +142,33 @@ Geometry Model::geometry(const SimState& s, double W, double H, const Runway* ru
           put({a, a + 4, -hw - 10, -hw + 6}, g.tdz_end);
           put({a, a + 4, hw - 6, hw + 10}, g.tdz_end);
         }
+      }
+    }
+    if (set_->show_loc) g.rwy_align = runway_alignment(*runway, p.lat, p.lon);
+    if (set_->show_rwy_cl) {
+      auto put_cl = [&](double a0, double a1, bool follow_slope, std::vector<Polyline>& out) {
+        const Vec3 ca = world_point_cam(runway->point(a0, 0.0, follow_slope), p.lat, p.lon, cam_pos, R);
+        const Vec3 cb = world_point_cam(runway->point(a1, 0.0, follow_slope), p.lat, p.lon, cam_pos, R);
+        const auto seg = clip_segment_near(ca, cb, 2.0);
+        if (!seg) return;
+        const Vec2 p0{W / 2 + f * seg->first.x / seg->first.z, H / 2 - f * seg->first.y / seg->first.z};
+        const Vec2 p1{W / 2 + f * seg->second.x / seg->second.z, H / 2 - f * seg->second.y / seg->second.z};
+        if (std::isfinite(p0.x) && std::isfinite(p0.y) && std::isfinite(p1.x) && std::isfinite(p1.y))
+          out.push_back({p0, p1});
+      };
+      // Extended centreline ahead of the landing threshold (follows the tarmac slope across any displaced threshold,
+      // then stays horizontal from the physical near end). Shorter dashes close in keep short-final clutter low;
+      // longer dashes carry further out.
+      for (double a = -35.0; a > -600.0; a -= 80.0) put_cl(a, a - 35.0, false, g.rwy_ext_cl);
+      for (double a = -620.0; a > -2000.0; a -= 140.0) put_cl(a, a - 60.0, false, g.rwy_ext_cl);
+      // Lighter dashed centreline along the available landing area (follows runway slope), leaving threshold numbers clear.
+      const double lda = runway->lda();
+      if (lda >= 240.0) {
+        const double margin = std::min(80.0, 0.12 * lda);
+        const double dash = lda < 1000.0 ? 25.0 : 35.0;
+        const double step = lda < 1000.0 ? 70.0 : 100.0;
+        for (double a = margin; a + dash <= lda - margin; a += step)
+          put_cl(a, a + dash, true, g.rwy_in_cl);
       }
     }
   }

@@ -1,8 +1,9 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "sim/sim_client.h"
 
 #include <SimConnect.h>
 
+#include <cmath>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdio>
@@ -30,6 +31,8 @@ const char* const kRunwayFields[] = {"LATITUDE",         "LONGITUDE",          "
                                      "PRIMARY_NUMBER",   "PRIMARY_DESIGNATOR", "SECONDARY_NUMBER",
                                      "SECONDARY_DESIGNATOR", "TRUE_SLOPE"};
 
+const char* const kPavementFields[] = {"LENGTH", "WIDTH", "ENABLE"};
+
 #pragma pack(push, 1)
 struct RunwayData {  // field order of kRunwayFields
   double lat, lon, alt;
@@ -37,8 +40,13 @@ struct RunwayData {  // field order of kRunwayFields
   int pn, pd, sn, sd;
   float slope;
 };
+struct PavementData {  // field order of kPavementFields (PRIMARY_THRESHOLD / SECONDARY_THRESHOLD)
+  float length, width;
+  int enable;
+};
 #pragma pack(pop)
 static_assert(sizeof(RunwayData) == 56, "runway facility layout");
+static_assert(sizeof(PavementData) == 12, "pavement facility layout");
 
 std::string fmt(const char* f, ...) {
   char buf[512];
@@ -100,6 +108,11 @@ bool SimClient::open(HANDLE signal, std::wstring* err) {
   SimConnect_AddToFacilityDefinition(h_, kDefRunway, "OPEN AIRPORT");
   SimConnect_AddToFacilityDefinition(h_, kDefRunway, "OPEN RUNWAY");
   for (const char* f : kRunwayFields) SimConnect_AddToFacilityDefinition(h_, kDefRunway, f);
+  for (const char* child : {"PRIMARY_THRESHOLD", "SECONDARY_THRESHOLD"}) {
+    SimConnect_AddToFacilityDefinition(h_, kDefRunway, (std::string("OPEN ") + child).c_str());
+    for (const char* f : kPavementFields) SimConnect_AddToFacilityDefinition(h_, kDefRunway, f);
+    SimConnect_AddToFacilityDefinition(h_, kDefRunway, (std::string("CLOSE ") + child).c_str());
+  }
   SimConnect_AddToFacilityDefinition(h_, kDefRunway, "CLOSE RUNWAY");
   SimConnect_AddToFacilityDefinition(h_, kDefRunway, "CLOSE AIRPORT");
   airports_.clear();
@@ -169,7 +182,9 @@ const MsfsWorld* SimClient::camera_world() const {
 }
 
 const MsfsCamera* SimClient::camera() const {
-  if (!cam_on_ || !cam_ || GetTickCount64() - cam_reply_ms_ > 500) return nullptr;
+  // Keep polling promptly (500 ms in poll_camera), but tolerate brief sim / GPU hitches up to 1.5 s before declaring
+  // camera loss and hiding the HUD.
+  if (!cam_on_ || !cam_ || GetTickCount64() - cam_reply_ms_ > 1500) return nullptr;
   return &*cam_;
 }
 
@@ -324,13 +339,23 @@ void SimClient::handle(const void* p, DWORD size, const Events& ev) {
       if (f->Type == SIMCONNECT_FACILITY_DATA_RUNWAY && size >= off + sizeof(RunwayData)) {
         RunwayData rd;
         std::memcpy(&rd, reinterpret_cast<const char*>(p) + off, sizeof rd);
-        const RunwayRecord rec{rd.lat, rd.lon, rd.alt, rd.heading, rd.length, rd.width,
-                               rd.pn,  rd.pd,  rd.sn,  rd.sd,      rd.slope};
-        auto ends = ends_from_record(it->second, rec);
-        if (ends.empty() && ev.log)
-          ev.log(fmt("[rwy] %s: implausible runway record skipped (hdg %.1f len %.0f wid %.0f)", it->second.c_str(),
-                     rd.heading, rd.length, rd.width));
-        for (auto& e : ends) ends_[it->second].push_back(std::move(e));
+        PendingRunway pr;
+        pr.unique_id = f->UniqueRequestId;
+        pr.rec = RunwayRecord{rd.lat, rd.lon, rd.alt, rd.heading, rd.length, rd.width,
+                              rd.pn,  rd.pd,  rd.sn,  rd.sd,      rd.slope,  0.0f, 0.0f};
+        it->second.runways.push_back(pr);
+      } else if (f->Type == SIMCONNECT_FACILITY_DATA_PAVEMENT && size >= off + sizeof(PavementData) &&
+                 !it->second.runways.empty()) {
+        PavementData pd;
+        std::memcpy(&pd, reinterpret_cast<const char*>(p) + off, sizeof pd);
+        PendingRunway* target = nullptr;
+        for (auto& pr : it->second.runways)
+          if (pr.unique_id == f->ParentUniqueRequestId) target = &pr;
+        if (!target) target = &it->second.runways.back();
+        const float len = (pd.enable != 0 && std::isfinite(pd.length) && pd.length > 0.0f) ? pd.length : 0.0f;
+        if (target->pavements == 0) target->rec.primary_thr_m = len;
+        else if (target->pavements == 1) target->rec.secondary_thr_m = len;
+        ++target->pavements;
       }
       return;
     }
@@ -338,10 +363,28 @@ void SimClient::handle(const void* p, DWORD size, const Events& ev) {
       const auto* e = static_cast<const SIMCONNECT_RECV_FACILITY_DATA_END*>(p);
       auto it = pending_.find(e->RequestId);
       if (it == pending_.end()) return;
+      const std::string& icao = it->second.icao;
+      std::vector<RunwayRecord> recs;
+      recs.reserve(it->second.runways.size());
+      for (const auto& pr : it->second.runways) recs.push_back(pr.rec);
+      int overlays = 0;
+      recs = filter_vhhx_overlays(icao, recs, &overlays);
+      for (const auto& rec : recs) {
+        auto ends = ends_from_record(icao, rec);
+        if (ends.empty() && ev.log)
+          ev.log(fmt("[rwy] %s: implausible runway record skipped (hdg %.1f len %.0f wid %.0f)", icao.c_str(),
+                     rec.heading, rec.length, rec.width));
+        for (auto& end : ends) ends_[icao].push_back(std::move(end));
+      }
       if (ev.log) {
         std::string names;
-        for (const auto& r2 : ends_[it->second]) names += (names.empty() ? "" : ", ") + r2.name;
-        ev.log("[rwy] " + it->second + ": " + (names.empty() ? std::string("no runway data") : names));
+        for (const auto& r2 : ends_[icao]) {
+          if (!names.empty()) names += ", ";
+          names += r2.name;
+          if (r2.thr_m > 0.5) names += fmt(" (thr +%.0f m)", r2.thr_m);
+        }
+        if (overlays > 0) names += fmt(" (%d VHHX overlay%s ignored)", overlays, overlays == 1 ? "" : "s");
+        ev.log("[rwy] " + icao + ": " + (names.empty() ? std::string("no runway data") : names));
       }
       pending_.erase(it);
       return;
@@ -357,10 +400,10 @@ void SimClient::request_airports() {
 
 void SimClient::request_runways(const std::string& icao) {
   if (!h_ || ends_.count(icao)) return;
-  for (const auto& [id, name] : pending_)
-    if (name == icao) return;
+  for (const auto& [id, p] : pending_)
+    if (p.icao == icao) return;
   const unsigned long rid = next_req_++;
-  pending_[rid] = icao;
+  pending_[rid] = PendingAirport{icao, {}};
   ends_[icao];  // empty until the data arrives: requested once
   SimConnect_RequestFacilityData(h_, kDefRunway, rid, icao.c_str(), "");
 }

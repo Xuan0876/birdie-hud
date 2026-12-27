@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // User-facing strings, Simplified Chinese and English.
 #pragma once
 
@@ -25,7 +25,7 @@ enum class S {
   // hotkeys
   FlashOpacityFmt, FlashSizeFmt, FlashPresetFmt, PresetAirbus, PresetBoeing, PresetFighter, PresetMinimal,
   // errors / notices
-  SimConnectMissing, AlreadyRunning, HotkeyFailedFmt, TooltipFmt, ChasePlaneMissing, FirstRunHello,
+  SimConnectMissing, AlreadyRunning, HotkeyFailedFmt, TooltipFmt, ChasePlaneMissing, FirstRunHello, PanelStartFailedFmt,
   // in-sim panel (app/ingame.h)
   IngameUpdated, PickCommunity, PickExport,
   // terrain

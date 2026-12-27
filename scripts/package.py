@@ -11,6 +11,7 @@ Contents (one folder, so "extract here" does not scatter files):
   Birdie/Birdie-Manual-zh-CN.pdf the manual (scripts/make_manual.py --pdf, from docs/manual/)
   Birdie/Birdie-Manual-en.pdf
   Birdie/LICENSE.txt             GPL-3.0
+  Birdie/NOTICE.txt              Copyright (C) 2026 Naux & GPL-3.0 §7(b)/(c) attribution terms
   Birdie/THIRD_PARTY_NOTICES.md
   Birdie/licenses/               WebView2 SDK (BSD-3 + NOTICE), nlohmann/json (MIT), fonts in the panel (OFL)
 
@@ -84,6 +85,7 @@ def main():
         ("README.txt", readme.encode("utf-8-sig")),
         *[(f.name, f) for f in manuals],
         ("LICENSE.txt", ROOT / "LICENSE"),
+        ("NOTICE.txt", ROOT / "NOTICE"),
         ("THIRD_PARTY_NOTICES.md", ROOT / "THIRD_PARTY_NOTICES.md"),
         ("licenses/WebView2-LICENSE.txt", ROOT / "third_party" / "webview2" / "LICENSE.txt"),
         ("licenses/WebView2-NOTICE.txt", ROOT / "third_party" / "webview2" / "NOTICE.txt"),

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(Birdie VERSION 2.0.0 LANGUAGES C CXX RC)
-set(BIRDIE_VERSION_SUFFIX "-beta.2")  # "" for a stable release; shown in the app and in the zip name
+set(BIRDIE_VERSION_SUFFIX "-beta.3")  # "" for a stable release; shown in the app and in the zip name
 # "Birdie beta" over the altitude tape (11/26: off from 2.0.0-beta.2 on; the version still says beta)
 option(BIRDIE_WATERMARK "Show the test-build line on the HUD" OFF)
 

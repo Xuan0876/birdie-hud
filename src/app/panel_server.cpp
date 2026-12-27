@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "app/panel_server.h"
 
 #include <ws2tcpip.h>
@@ -50,7 +50,7 @@ PanelServer::~PanelServer() {
   if (wsa_) WSACleanup();
 }
 
-bool PanelServer::start(Files files, uint16_t first_port, int tries, std::string* err) {
+bool PanelServer::start(Files files, const std::vector<uint16_t>& ports, std::string* err) {
   files_ = std::move(files);
   WSADATA wd;
   if (WSAStartup(MAKEWORD(2, 2), &wd) != 0) {
@@ -59,10 +59,13 @@ bool PanelServer::start(Files files, uint16_t first_port, int tries, std::string
   }
   wsa_ = true;
   event_ = WSACreateEvent();
-  for (int i = 0; i < tries; ++i) {
-    const uint16_t p = static_cast<uint16_t>(first_port + i);
+  int last_err = 0;
+  for (const uint16_t p : ports) {
     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (s == INVALID_SOCKET) break;
+    if (s == INVALID_SOCKET) {
+      last_err = WSAGetLastError();
+      break;
+    }
     BOOL excl = TRUE;  // nobody else may bind the same port on top of us
     setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&excl), sizeof(excl));
     sockaddr_in a = {};
@@ -75,9 +78,12 @@ bool PanelServer::start(Files files, uint16_t first_port, int tries, std::string
       port_ = p;
       return true;
     }
+    last_err = WSAGetLastError();
     closesocket(s);
   }
-  if (err) *err = "no free port from " + std::to_string(first_port) + " (error " + std::to_string(WSAGetLastError()) + ")";
+  if (err) {
+    *err = "no free port among " + std::to_string(ports.size()) + " candidates (error " + std::to_string(last_err) + ")";
+  }
   return false;
 }
 

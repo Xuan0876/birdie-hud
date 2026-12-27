@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // The small pieces of HTTP/1.1 and WebSocket (RFC 6455) the panel server needs, with no sockets in them so the
 // unit tests can check them: request parsing, the handshake key, frame encoding and decoding, allowed origins.
 #pragma once

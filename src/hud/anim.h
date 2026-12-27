@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // The HUD's openings and closings (settings anim_in / anim_out). One function of the progress p: 0 = not shown,
 // 1 = fully shown. Opening runs p from 0 to 1, closing from 1 to 0 through the closing's own kind, so a closing is
 // its kind played backwards (the CRT switching off, the scan wiping up, the parts flying out...).

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+<!-- Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
      The settings panel (v2 "pocket"). One page for three places: the MSFS toolbar (Coherent GT,
      html_ui/InGamePanels/Birdie), Birdie's own settings window (WebView2; tray: Open panel) and, without WebView2, a
      desktop browser. Birdie serves this folder on 127.0.0.1 and the page talks to Birdie.exe over a WebSocket there.
@@ -117,6 +117,7 @@
                   </div>
                   <div class="sd" data-sym="flare">
                     <div class="sd-h"><svg viewBox="0 0 34 34" class="sd-i"></svg><span class="sd-n"></span></div>
+                    <div class="row"><div class="k" id="t-flareS"></div><div class="picks" id="p-flareS"></div></div>
                     <div class="row"><div class="k" id="t-tol"></div><div class="picks" id="p-tol"></div></div>
                     <div class="row"><div class="k" id="t-flareRa"></div><div class="picks" id="p-flareRa"></div></div>
                     <div class="row"><div class="k" id="t-flareHi"></div><div class="picks" id="p-flareHi"></div></div>
@@ -164,6 +165,7 @@
                     <span class="act plain" id="t-log" role="button" tabindex="0"></span>
                     <span class="ver num" id="ver"></span>
                   </div>
+                  <div class="about-credit" id="about-credit"></div>
                 </div>
               </div>
 

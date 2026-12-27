@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // The settings panel, v2 "pocket": the companion's voice, the HUD switch, three scales, and two pages that slide in
 // (symbols, fine tuning). A preview unfolds on top only while the real HUD is not on the screen; hovering a symbol
 // lights it up on the real HUD (focus message) and in the preview.
@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var PORTS = [47820, 47821, 47822, 47823];  // src/app/app.cpp kPanelPort, kPanelPortTries
+  var PORTS = [47820, 47821, 47822, 47823, 39820, 39821, 43820, 43821, 57820, 57821];  // src/app/app.cpp kPanelPorts
   var D = 36.5714, CX = 640, HY = 420, BORE = 329.143;  // HUD canvas: px per degree, centre, horizon y, boresight y
   var DESIGN_W = 352;  // px at 1rem = 14px
   var PREVIEW_MIN_OPACITY = 0.45;  // the preview never fades below this (the value is written next to it)
@@ -25,10 +25,11 @@
            lay_spread: 1, spd_dx: 0, spd_dy: 0, spd_len: 1, spd_size: 1, alt_dx: 0, alt_dy: 0, alt_len: 1, alt_size: 1,
            vs_dx: 0, vs_dy: 0, vs_size: 1, wind_dx: 0, wind_dy: 0, wind_size: 1, roll_dy: 0, roll_size: 1, att_size: 1,
            bird_size: 1, ladder_w: 1, hdg_dy: 0, text_size: 1, line_w: 1,
-           sty_fpv: 'airbus', sty_speed: 'airbus', sty_alt: 'airbus', sty_vs: 'needle', sty_ladder: 'airbus', sty_hdg: 'horizon',
-           sty_roll: 'airbus', show_accel: false, hud_font: 'bahnschrift', hud_color: '#00ff00', hud_outline: 1, hud_glow: 0,
+           sty_fpv: 'airbus', sty_flare: 'arrows', sty_speed: 'airbus', sty_alt: 'airbus', sty_vs: 'needle', sty_ladder: 'airbus', sty_hdg: 'horizon',
+           sty_roll: 'airbus', show_energy: true, show_accel: false, hud_font: 'bahnschrift', hud_color: '#00ff00', hud_outline: 1, hud_glow: 0,
            anim_in: 'fade', anim_out: 'fade', anim_time: 1, hud_preset: 'airbus',
            show_tdz: true, tdz_rule: 'icao', tdz_style: 'aim', flare_ra_ft: 50, flare_hi_ft: 40, flare_lo_ft: 10, flare_end_deg: -0.5,
+           show_rwy_cl: true, show_loc: true, show_rwy_hdg: true,
            tint_on: false, tint_color: 'hud', tint_alpha: 0.1, tint_edge: 'feather',
            terrain_on: false, terrain_look: 'fill', terrain_strength: 1, terrain_stream: true, terrain_res: 30, terrain_cache_gb: 2,
            terrain_notes: true,
@@ -47,14 +48,16 @@
       rah: '从多高开始出现', symDetail: '符号细节', tintHead: 'HUD 边框与背景色', ra: '无线电高度校准', xw: '侧风模式：仪表带收窄',
       raBtn: '停在地面时，记下现在的读数', raBtnWait: '停稳在地面上才能校准', raClear: '清除', raNone: '这架飞机还没校准；第一次停稳在地面时会自动校准',
       power: '显示 HUD', raNoAc: '连上模拟器后，按机型分别记住', raFmt: '读数减去 {ft} ft', off: '关', auto: '随 Windows 启动', log: '日志', quit: '退出 Birdie',
+      aboutCredit: 'Birdie © 2026 Naux · GPL-3.0（无担保；衍生或嵌入须保留作者 Naux 署名）',
       quitAsk: '再点一次退出', gIdle: '悬停一个符号，HUD 上那一笔会亮起来', nowOff: '现在关着，点一下打开',
       look: '界面风格', look_tool: '工具', look_light: '浅色', look_dusk: '黄昏',
       autoNav: '自动显示 / 隐藏', as: '滑跑超过这个速度才显示', ah: '高空自动隐藏', ahFt: '无线电高度高于', ahS: '持续',
       autoDesc: '地面上速度不够时 HUD 不显示，起飞滑跑时自动出现。高空隐藏后，无线电高度一降到设定值以下就回来。',
       hudLook: 'HUD 外观', preset: '整套风格', pre_airbus: '空客', pre_boeing: '波音', pre_fighter: '战斗机', pre_minimal: '极简', pre_custom: '自定义',
       layout: '布局', animNav: '开场 / 退场', elements: '各部分的样式', finish: '颜色与线条',
-      fpv: '飞行路径符号', spdS: '速度', altS: '高度', vsS: '升降速度', ladderS: '俯仰刻度', hdgS: '航向', rollS: '坡度',
-      s_airbus: '空客', s_boeing: '波音', s_fighter: '战斗机', s_minimal: '极简', s_ring: '圆环', s_cross: '十字', s_box: '只要读数框',
+      fpv: '飞行路径符号', flareS: '样式', spdS: '速度', altS: '高度', vsS: '升降速度', ladderS: '俯仰刻度', hdgS: '航向', rollS: '坡度',
+      s_airbus: '空客', s_diamond: '菱形', s_boeing: '波音', s_fighter: '战斗机', s_minimal: '极简', s_ring: '圆环', s_cross: '十字', s_box: '只要读数框',
+      fl_arrows: '双箭头', fl_arrows_float: '微悬双箭', fl_plus: '加号 +',
       s_needle: '指针', s_digital: '数字', s_horizon: '地平线上', s_arc: '底部罗盘', s_tape: '顶部航向带', s_bottom: '底部',
       accel: '加速度尖括号（波音）', color: '颜色', font: '字体', outline: '描边', glow: '光晕',
       c_green: '绿', c_soft: '柔绿', c_lime: '黄绿', c_white: '白', c_cyan: '青', c_amber: '琥珀', c_magenta: '品红', c_custom: '自定',
@@ -138,13 +141,15 @@
       raClear: 'clear', raNone: 'not set for this aircraft yet; it sets itself the first time you stand still on the ground',
       raNoAc: 'kept per aircraft once the sim is connected', raFmt: 'reading minus {ft} ft', off: 'off', auto: 'Start with Windows',
       power: 'Show HUD', log: 'Log', quit: 'Quit Birdie', quitAsk: 'Click again to quit', gIdle: 'Hover a symbol and its stroke lights up on the HUD',
+      aboutCredit: 'Birdie © 2026 Naux · GPL-3.0 (no warranty; derivatives & embeds must credit Naux)',
       look: 'Look', look_tool: 'Tool', look_light: 'Light', look_dusk: 'Dusk',
       autoNav: 'Show / hide by itself', as: 'Show once the roll passes', ah: 'Hide when high', ahFt: 'Radio altitude above', ahS: 'for',
       autoDesc: 'On the ground the HUD waits until the take-off roll passes the set speed. Hidden up high, it comes back as soon as the radio altitude drops below the set height.',
       hudLook: 'HUD look', preset: 'Preset', pre_airbus: 'Airbus', pre_boeing: 'Boeing', pre_fighter: 'Fighter', pre_minimal: 'Minimal', pre_custom: 'Custom',
       layout: 'Layout', animNav: 'Opening / closing', elements: 'Symbols', finish: 'Colour & line',
-      fpv: 'Flight path symbol', spdS: 'Speed', altS: 'Altitude', vsS: 'Vertical speed', ladderS: 'Pitch scale', hdgS: 'Heading', rollS: 'Bank',
-      s_airbus: 'Airbus', s_boeing: 'Boeing', s_fighter: 'Fighter', s_minimal: 'Minimal', s_ring: 'Ring', s_cross: 'Cross', s_box: 'Box only',
+      fpv: 'Flight path symbol', flareS: 'Style', spdS: 'Speed', altS: 'Altitude', vsS: 'Vertical speed', ladderS: 'Pitch scale', hdgS: 'Heading', rollS: 'Bank',
+      s_airbus: 'Airbus', s_diamond: 'Diamond', s_boeing: 'Boeing', s_fighter: 'Fighter', s_minimal: 'Minimal', s_ring: 'Ring', s_cross: 'Cross', s_box: 'Box only',
+      fl_arrows: 'Dual arrows', fl_arrows_float: 'Floating arrows', fl_plus: '+ / ++',
       s_needle: 'Needle', s_digital: 'Number', s_horizon: 'On the horizon', s_arc: 'Compass arc', s_tape: 'Top tape', s_bottom: 'Bottom',
       accel: 'Acceleration caret (Boeing)', color: 'Colour', font: 'Font', outline: 'Outline', glow: 'Glow',
       c_green: 'Green', c_soft: 'Soft green', c_lime: 'Lime', c_white: 'White', c_cyan: 'Cyan', c_amber: 'Amber', c_magenta: 'Magenta', c_custom: 'Own',
@@ -275,8 +280,10 @@
         '<text class="t" x="1" y="22" font-size="11">700</text><path class="ic" d="M19 19h3.5"/><circle class="ic" cx="26" cy="19" r="3.5"/>'],
       ['bra', 'show_bird_ra', 'RA 高度', 'Radio alt', '小鸟下方：无线电高度，低于下面设的高度才出现', 'Under the bird: radio altitude, below the height set further down',
         '<circle class="ic" cx="17" cy="10" r="3.5"/><path class="ic" d="M13.5 10H7M20.5 10H27"/><text class="t" x="17" y="27" font-size="11" text-anchor="middle">320</text>'],
-      ['flare', 'show_flare', '拉平提示', 'Flare cue', '接近地面时在小鸟上方闪：+ 正好，++ 还太陡、继续拉', 'Near the ground, above the bird: + on profile, ++ still steep, keep pulling',
-        '<path class="ic" d="M5 17h9M9.5 12.5v9M20 17h9M24.5 12.5v9"/>'],
+      ['flare', 'show_flare', '拉平提示', 'Flare cue', '接近地面时提示拉平：空客翼上双箭头（剖面常亮、偏陡闪烁），或切换为 + / ++', 'Near the ground, prompts the flare: Airbus dual wing arrows, or + / ++',
+        '<path class="ic" d="M10 25V9M6.5 15L10 9l3.5 6M24 25V9M20.5 15L24 9l3.5 6"/>'],
+      ['energy', 'show_energy', '能量尖括号', 'Energy cues', '小鸟双翼外侧对称尖括号 > <，高于翼线表示加速、低于表示减速', 'Symmetric > < chevrons outside the bird wings: above when accelerating, below when slowing',
+        '<path class="ic" d="M3 11l6 6-6 6M31 11l-6 6 6 6"/><circle class="ic" cx="17" cy="17" r="3.5" opacity=".5"/>'],
       ['glide', 'show_glide', '下滑线', 'Glide line', '理想下滑角在地面上的那条线', 'The line your ideal glide path makes on the ground',
         '<path class="ic" d="M3 13h28" opacity=".5"/><path class="ic" d="M3 21h6M12 21h6M21 21h6"/>']],
     world: [
@@ -289,7 +296,13 @@
       ['runway', 'show_runway', '跑道', 'Runway', '选中的跑道轮廓', 'Outline of the runway you are lined up with',
         '<path class="ic" d="M14 7h6l7 21H7z"/>'],
       ['tdz', 'show_tdz', '接地区', 'Touchdown', '跑道上的瞄准点和接地区终点，按 ICAO 或 FAA 的规则', 'Aiming point and end of the touchdown zone, after ICAO or FAA',
-        '<path class="ic" d="M14 7h6l7 21H7z" opacity=".45"/><path class="ic" d="M10.5 20.5h4M19.5 20.5h4" stroke-width="2.6"/><path class="ic" d="M9 25h3M22 25h3"/>']],
+        '<path class="ic" d="M14 7h6l7 21H7z" opacity=".45"/><path class="ic" d="M10.5 20.5h4M19.5 20.5h4" stroke-width="2.6"/><path class="ic" d="M9 25h3M22 25h3"/>'],
+      ['rwy_cl', 'show_rwy_cl', '跑道中线', 'Centreline', '跑道入口前的延长虚线与道面中线，短五边看线直不直就能对中', 'Extended centreline ahead of the threshold and along the runway',
+        '<path class="ic" d="M14 5h6l5 14H9z" opacity=".45"/><path class="ic" d="M17 8v3M17 14v3M17 20v4M17 27v4"/>'],
+      ['loc', 'show_loc', '中线偏移', 'LOC diamond', '下方航向道偏移菱形，按跑道几何计算，50 ft 以下自动隐藏', 'Bottom centreline deviation diamond from runway geometry, hidden below 50 ft',
+        '<path class="ic" d="M17 12v10"/><circle class="ic" cx="5" cy="17" r="1.6"/><circle class="ic" cx="11" cy="17" r="1.6"/><circle class="ic" cx="29" cy="17" r="1.6"/><path class="ic" d="M19 17l4-3.5 4 3.5-4 3.5z"/>'],
+      ['rwy_hdg', 'show_rwy_hdg', '跑道航向', 'Rwy heading', '地平线上的跑道方向标，侧风时对照小鸟即可看出航迹是否平行跑道', 'Runway heading triangle on the horizon to compare track in a crosswind',
+        '<path class="ic" d="M3 22h28" opacity=".55"/><path class="ic" d="M17 20l-5-9h10z"/>']],
     inst: [
       ['att', 'show_att', '机头', 'Aircraft', '机头指向：读俯仰和坡度', 'Where the nose points',
         '<path class="ic" d="M3 17h9v4M31 17h-9v4"/><path class="ic" d="M15 15h4v4h-4z"/>'],
@@ -629,14 +642,16 @@
     if (s.sty_fpv === 'fighter') return P('M596 332L614 332L626 348L640 334L654 348L666 332L684 332', 'stroke', 'stroke-width="3.4"');
     return P('M625 335V329H595M637 332H643V326H637ZM655 335V329H685', 'stroke', 'stroke-width="3.4"');
   }
-  function birdShape(s, y) {  // the flight path symbol (scene.cpp sty_fpv): circle cr, wings to `wing`, tail to `tail`
+  function birdShape(s, y) {  // the flight path symbol (scene.cpp sty_fpv): circle/diamond cr, wings to `wing`, tail to `tail`
     var r = 17 * (s.bird_size || 1), st = s.sty_fpv, cr = r, wing = 3 * r, tail = 2.1 * r, wings = true, x = CX, d, extra = '', k, a;
-    if (st === 'boeing') { cr = 0.9 * r; wing = 3.3 * r; tail = 1.9 * r; }
+    if (st === 'diamond') { cr = 1.38 * r; wing = 3 * r; tail = 2.38 * r; }
+    else if (st === 'boeing') { cr = 0.9 * r; wing = 3.3 * r; tail = 1.9 * r; }
     else if (st === 'fighter') { cr = 0.8 * r; wing = 2.5 * r; tail = 2.0 * r; }
     else if (st === 'minimal') { cr = 0.85 * r; wing = 2.0 * r; tail = 0; }
     else if (st === 'ring') { wing = 1.6 * r; tail = 0; wings = false; }
     else if (st === 'cross') { cr = 0.7 * r; wing = 1.7 * r; tail = 0; wings = false; }
-    d = 'M' + f1(x - cr) + ' ' + f1(y) + 'a' + f1(cr) + ' ' + f1(cr) + ' 0 1 0 ' + f1(2 * cr) + ' 0a' + f1(cr) + ' ' + f1(cr) + ' 0 1 0 ' + f1(-2 * cr) + ' 0';
+    if (st === 'diamond') d = pts([[x, y - cr], [x + cr, y], [x, y + cr], [x - cr, y]], true);
+    else d = 'M' + f1(x - cr) + ' ' + f1(y) + 'a' + f1(cr) + ' ' + f1(cr) + ' 0 1 0 ' + f1(2 * cr) + ' 0a' + f1(cr) + ' ' + f1(cr) + ' 0 1 0 ' + f1(-2 * cr) + ' 0';
     if (wings) d += 'M' + f1(x - cr) + ' ' + f1(y) + 'H' + f1(x - wing) + 'M' + f1(x + cr) + ' ' + f1(y) + 'H' + f1(x + wing);
     if (tail > 0) d += 'M' + x + ' ' + f1(y - cr) + 'V' + f1(y - tail);
     if (st === 'cross') for (k = 0; k < 4; k++) {
@@ -644,11 +659,24 @@
       d += 'M' + f1(x + cr * Math.cos(a)) + ' ' + f1(y + cr * Math.sin(a)) + 'L' + f1(x + 1.7 * r * Math.cos(a)) + ' ' + f1(y + 1.7 * r * Math.sin(a));
     }
     if (st === 'ring') extra = '<circle class="solid" cx="' + x + '" cy="' + f1(y) + '" r="' + f1(0.16 * r) + '"/>';
-    return { d: d, extra: extra, r: r, cr: cr, wing: wing, tail: tail };
+    return { d: d, extra: extra, r: r, cr: cr, wing: wing, tail: tail, wings: wings };
   }
   function watermarkSvg(s) {  // only when Birdie draws it on the HUD too (status.watermark), over the altitude tape
     if (!(S.st && S.st.watermark)) return '';
     return TX(1095, f1(tapeSpan(s.alt_len)[0] - 18), S.lang === 'zh' ? 'Birdie 测试版' : 'Birdie beta', 22);
+  }
+  function locSvg(s) {  // scene.cpp loc_deviation(): bottom 4-dot LOC diamond, clearing bottom arcs when present
+    var y = 855, dot = 52;
+    if (s.sty_hdg === 'arc') y = Math.min(y, 696 + (s.hdg_dy || 0) * D);
+    if (s.sty_roll === 'bottom') y = Math.min(y, 784 + (s.roll_dy || 0) * D);
+    var d = 'M' + CX + ' ' + f1(y - 13) + 'V' + f1(y + 13);
+    [-2, -1, 1, 2].forEach(function (k) {
+      var cx = CX + k * dot, r = 4.8;
+      d += 'M' + f1(cx - r) + ' ' + f1(y) + 'a' + r + ' ' + r + ' 0 1 0 ' + f1(2 * r) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + f1(-2 * r) + ' 0';
+    });
+    var dx = CX + 0.35 * dot;  // slightly off-centre in the preview so the diamond reads immediately
+    var dm = pts([[dx - 15, y], [dx, y - 9.5], [dx + 15, y], [dx, y + 9.5]], true);
+    return P(d, 'stroke thin') + P(dm);
   }
 
   function build() {
@@ -668,6 +696,7 @@
       }
       out.push('<g class="el" data-el="hdg">' + P(hd, 'stroke thin') + hl + '</g>');
     }
+    out.push('<g class="el" data-el="rwy_hdg">' + P(pts([[CX, HY - 3], [CX - 7.5, HY - 15.5], [CX + 7.5, HY - 15.5]], true)) + '</g>');
     out.push('<g class="el" data-el="ladder">' + ladderSvg(s) + '</g>');
     var mn = '';
     for (j = -12; j <= 12; j++) {
@@ -686,22 +715,51 @@
     }
     out.push('<g class="el" data-el="runway">' + P(rwp) + (mk ? P(mk, 'stroke thin') : '') + (mf ? '<path class="solid" d="' + mf + '"/>' : '') +
       TX(CX, f1(bot + 30), rw, 20) + '</g>');
+    // conformal runway centreline: extended dashes ahead of threshold + lighter dashes along the pavement
+    var clExt = '', clIn = '', ca, p0, p1;
+    for (ca = -35; ca > -340; ca -= 80) {
+      p0 = rwAt(ca, 0); p1 = rwAt(ca - 35, 0);
+      clExt += 'M' + f1(p0[0]) + ' ' + f1(p0[1]) + 'L' + f1(p1[0]) + ' ' + f1(p1[1]);
+    }
+    for (ca = 100; ca + 45 <= RW.len - 100; ca += 130) {
+      p0 = rwAt(ca, 0); p1 = rwAt(ca + 45, 0);
+      clIn += 'M' + f1(p0[0]) + ' ' + f1(p0[1]) + 'L' + f1(p1[0]) + ' ' + f1(p1[1]);
+    }
+    out.push('<g class="el" data-el="rwy_cl">' + P(clExt) + P(clIn, 'stroke thin') + '</g>');
     // glide line: span grows with size, cut where it crosses the runway
     var gy = HY + glide * D, span = Math.min(18, 10 * scale) * D;
     var gap = (gy > top && gy < bot) ? runwayHalf(gy) + 4 : 0;
     var gl = gap ? 'M' + (CX - span) + ' ' + f1(gy) + 'H' + (CX - gap) + 'M' + (CX + gap) + ' ' + f1(gy) + 'H' + (CX + span)
                  : 'M' + (CX - span) + ' ' + f1(gy) + 'H' + (CX + span);
     out.push('<g class="el" data-el="glide"><path class="stroke dash" d="' + gl + '"/>' + TX(CX + span + 6, f1(gy + 8), '-' + glide.toFixed(1), 20, 'start') + '</g>');
-    // bird (floats a little) + numbers + flare cue, placed off its shape as scene.cpp does
+    // bird (floats a little) + energy chevrons + numbers + flare cue, placed off its shape as scene.cpp does
     var by = rwAt(rwAim, 0)[1], b = birdShape(s, by), r = b.r;  // = 3° down: on the aiming point
-    var arm = 0.55 * r, fy = by - (b.tail > 0 ? b.tail : b.cr + 0.4 * r) - 12 - arm, fl = '';
-    [CX - arm - 7, CX + arm + 7].forEach(function (xc) {
-      fl += 'M' + f1(xc - arm) + ' ' + f1(fy) + 'H' + f1(xc + arm) + 'M' + f1(xc) + ' ' + f1(fy - arm) + 'V' + f1(fy + arm);
-    });
+    var eGap = 0.45 * r, eDx = 1.05 * r, eDy = 0.72 * r, lx = CX - b.wing - eGap, rx = CX + b.wing + eGap;
+    var en = 'M' + f1(lx - eDx) + ' ' + f1(by - eDy) + 'L' + f1(lx) + ' ' + f1(by) + 'L' + f1(lx - eDx) + ' ' + f1(by + eDy) +
+             'M' + f1(rx + eDx) + ' ' + f1(by - eDy) + 'L' + f1(rx) + ' ' + f1(by) + 'L' + f1(rx + eDx) + ' ' + f1(by + eDy);
+    var eShift = s.show_energy ? (eGap + eDx) : 0;
+    var fl = '';
+    if (s.sty_flare === 'plus') {
+      var arm = 0.55 * r, fy = by - (b.tail > 0 ? b.tail : b.cr + 0.4 * r) - 12 - arm;
+      [CX - arm - 7, CX + arm + 7].forEach(function (xc) {
+        fl += 'M' + f1(xc - arm) + ' ' + f1(fy) + 'H' + f1(xc + arm) + 'M' + f1(xc) + ' ' + f1(fy - arm) + 'V' + f1(fy + arm);
+      });
+    } else {
+      var flt = s.sty_flare === 'arrows_float' || !b.wings;
+      var ax = (flt ? 2.08 : 2.02) * r, yb = by - (flt ? 0.48 : 0.12) * r;
+      var yt = by - (flt ? Math.max(b.tail + 0.35 * r, 2.65 * r) : Math.max(b.tail, 2.38 * r));
+      var ahw = (flt ? 0.48 : 0.46) * r, ahh = 0.72 * r;
+      [-1, 1].forEach(function (sgn) {
+        var xc = CX + sgn * ax;
+        fl += 'M' + f1(xc) + ' ' + f1(yb) + 'V' + f1(yt) +
+              'M' + f1(xc - ahw) + ' ' + f1(yt + ahh) + 'L' + f1(xc) + ' ' + f1(yt) + 'L' + f1(xc + ahw) + ' ' + f1(yt + ahh);
+      });
+    }
     out.push('<g id="birdfloat">' +
       '<g class="el" data-el="bird">' + P(b.d) + b.extra + '</g>' +
-      '<g class="el" data-el="fpa">' + TX(f1(CX + b.wing + 10), f1(by + 9), '\u22123.0', 22, 'start') + '</g>' +
-      '<g class="el" data-el="vsn">' + TX(f1(CX - b.wing - 10), f1(by + 9), '\u2212700', 22, 'end') + '</g>' +
+      '<g class="el" data-el="energy">' + P(en, 'stroke thin') + '</g>' +
+      '<g class="el" data-el="fpa">' + TX(f1(CX + b.wing + 10 + eShift), f1(by + 9), '\u22123.0', 22, 'start') + '</g>' +
+      '<g class="el" data-el="vsn">' + TX(f1(CX - b.wing - 10 - eShift), f1(by + 9), '\u2212700', 22, 'end') + '</g>' +
       '<g class="el" data-el="bra">' + TX(CX, f1(by + r + 30), '150', 22) + '</g>' +
       '<g class="el" data-el="flare"><g id="flare" opacity="0">' + P(fl) + '</g></g></g>');
     // ---- airframe-fixed: scales with size around the boresight
@@ -716,6 +774,7 @@
     fx.push('<g class="el" data-el="roll"' + gx('roll') + '>' + rollSvg(s) + '</g>');
     fx.push('<g class="el" data-el="att"' + gx('att') + '>' + attSvg(s) + '</g>');
     if (s.sty_hdg === 'arc' || s.sty_hdg === 'tape') fx.push('<g class="el" data-el="hdg"' + gx('hdg') + '>' + hdgFixedSvg(s) + '</g>');
+    fx.push('<g class="el" data-el="loc">' + locSvg(s) + '</g>');
     out.push('<g id="fixed" transform="' + fixedTransform(scale) + '">' + fx.join('') + '</g>');
     return out.join('');
   }
@@ -741,7 +800,7 @@
       s.show_tdz, s.tdz_rule, s.tdz_style,
       s.spd_dx, s.spd_dy, s.spd_size, s.alt_dx, s.alt_dy, s.alt_size, s.vs_dx, s.vs_dy, s.vs_size, s.wind_dx, s.wind_dy, s.wind_size,
       s.roll_dy, s.roll_size, s.att_size, s.spd_len, s.alt_len, s.hdg_dy, s.ladder_w, s.ladder_max_deg,
-      s.sty_fpv, s.sty_speed, s.sty_alt, s.sty_vs, s.sty_ladder, s.sty_hdg, s.sty_roll, S.lang, S.st && S.st.version].join('|');
+      s.sty_fpv, s.sty_flare, s.show_energy, s.sty_speed, s.sty_alt, s.sty_vs, s.sty_ladder, s.sty_hdg, s.sty_roll, S.lang, S.st && S.st.version].join('|');
     if (key !== builtKey) {  // rebuild only for what changes geometry; the rest is classes and attributes
       builtKey = key;
       hud.innerHTML = build();
@@ -1131,7 +1190,8 @@
     ahs: { key: 'auto_hide_s', vals: [10, 30, 60], label: function (v) { return String(v); }, unit: ' s' },
     // the HUD's look
     preset: { key: 'hud_preset', vals: ['airbus', 'boeing', 'fighter', 'minimal'], label: word('pre_'), unit: '', str: true, act: 'preset' },
-    fpv: { key: 'sty_fpv', vals: ['airbus', 'boeing', 'fighter', 'minimal', 'ring', 'cross'], label: word('s_'), unit: '', str: true },
+    fpv: { key: 'sty_fpv', vals: ['airbus', 'diamond', 'boeing', 'fighter', 'minimal', 'ring', 'cross'], label: word('s_'), unit: '', str: true },
+    flareS: { key: 'sty_flare', vals: ['arrows', 'arrows_float', 'plus'], label: word('fl_'), unit: '', str: true },
     spdS: { key: 'sty_speed', vals: ['airbus', 'boeing', 'box'], label: word('s_'), unit: '', str: true },
     altS: { key: 'sty_alt', vals: ['airbus', 'boeing', 'box'], label: word('s_'), unit: '', str: true },
     vsS: { key: 'sty_vs', vals: ['needle', 'digital'], label: word('s_'), unit: '', str: true },
@@ -1508,11 +1568,11 @@
     var l = L(), map = { 't-sym': 'sym', 't-sym2': 'sym', 't-fine': 'fine', 't-fine2': 'fine', 't-path': 'path', 't-world': 'world', 't-inst': 'inst',
       't-size': 'size', 't-bright': 'bright', 't-glide': 'glide', 't-lead': 'lead', 't-tol': 'tol', 't-ladder': 'ladder', 't-rah': 'rah', 't-ra': 'ra',
       't-symDetail': 'symDetail', 't-overall': 'g_all',
-      't-xw': 'xw', 'ra-clear': 'raClear', 't-auto': 'auto', 't-log': 'log', 't-quit': 'quit', 't-pk': 'power',
+      't-xw': 'xw', 'ra-clear': 'raClear', 't-auto': 'auto', 't-log': 'log', 't-quit': 'quit', 't-pk': 'power', 'about-credit': 'aboutCredit',
       't-border': 'border', 't-border2': 'border', 'bd-desc': 'bdDesc', 't-look': 'look', 't-autonav': 'autoNav', 't-autonav2': 'autoNav',
       't-as': 'as', 't-ah': 'ah', 't-ahft': 'ahFt', 't-ahs': 'ahS', 'auto-desc': 'autoDesc',
       't-hudlook': 'hudLook', 't-hudlook2': 'hudLook', 't-preset': 'preset', 't-layout': 'layout', 't-layout2': 'layout',
-      't-animnav': 'animNav', 't-animnav2': 'animNav', 't-elements': 'elements', 't-finish': 'finish', 't-fpv': 'fpv',
+      't-animnav': 'animNav', 't-animnav2': 'animNav', 't-elements': 'elements', 't-finish': 'finish', 't-fpv': 'fpv', 't-flareS': 'flareS',
       't-spdS': 'spdS', 't-altS': 'altS', 't-vsS': 'vsS', 't-ladderS': 'ladderS', 't-hdgS': 'hdgS', 't-rollS': 'rollS',
       't-accel': 'accel', 't-color': 'color', 't-font': 'font', 't-outline': 'outline', 't-glow': 'glow',
       't-tint': 'tintHead', 't-tintOn': 'tintOn', 't-tintColor': 'tintColor', 't-tintEdge': 'tintEdge', 't-tintHue': 'tintHue', 't-tintAlpha': 'tintAlpha',

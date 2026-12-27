@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Copernicus DEM GeoTIFF -> Birdie's height tile (.bdem), without GDAL.
 //
 // The Copernicus DEM tiles (GLO-30 / GLO-90, AWS buckets copernicus-dem-30m / -90m, or the same files from the

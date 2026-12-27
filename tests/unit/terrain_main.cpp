@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Terrain without the network: the GeoTIFF reader on a file made here (DEFLATE + floating-point predictor, like the
 // Copernicus tiles), the land list, the tile sizes, and the skyline on a made-up landscape.
 #include <windows.h>

@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "app/app.h"
 
 #include <mmsystem.h>
@@ -63,9 +63,9 @@ bool hotkey_repeats(const std::string& a) {
 // ---- tray menu: everything else lives in the panel (S5)
 enum : int { kCmdOpenPanel = 100, kCmdToggleHud, kCmdOpenFolder, kCmdQuit };
 
-// The panel server: 127.0.0.1 only; the panel tries the same ports in the same order.
-constexpr uint16_t kPanelPort = 47820;
-constexpr int kPanelPortTries = 4;
+// The panel server: 127.0.0.1 only; the panel tries the same ports in the same order (birdie.js PORTS).
+// Dispersed across four port ranges so a blocked / excluded Windows port block still leaves free candidates.
+const std::vector<uint16_t> kPanelPorts = {47820, 47821, 47822, 47823, 39820, 39821, 43820, 43821, 57820, 57821};
 
 HICON make_bird_icon(Gdiplus::Color colour, int n = 32) {
   using namespace Gdiplus;
@@ -360,10 +360,12 @@ void App::changed() {
 // ---------------------------------------------------------------- panel
 void App::start_panel() {
   std::string err;
-  if (!panel_.start([](const std::string& rel) { return ingame::page_file(rel); }, kPanelPort, kPanelPortTries, &err)) {
+  if (!panel_.start([](const std::string& rel) { return ingame::page_file(rel); }, kPanelPorts, &err)) {
+    panel_err_ = err;
     logf("[panel] server not started: %s", err.c_str());
     return;
   }
+  panel_err_.clear();
   size_t bytes = 0;
   for (const auto& f : ingame::pack()) bytes += f.data.size();
   logf("[panel] listening on 127.0.0.1:%u, page from the exe (%zu files, %zu KB)%s", panel_.port(),
@@ -569,7 +571,11 @@ void App::peek_tick() {
 
 void App::open_panel(const std::wstring& fragment) {
   if (!panel_.running()) {
-    ShellExecuteW(nullptr, L"open", app_dir().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    const std::wstring reason = from_utf8(panel_err_.empty() ? "unknown error" : panel_err_);
+    if (MessageBoxW(nullptr, trf(S::PanelStartFailedFmt, reason.c_str()).c_str(), L"Birdie",
+                    MB_ICONWARNING | MB_YESNO) == IDYES) {
+      ShellExecuteW(nullptr, L"open", app_dir().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
     return;
   }
   const std::wstring url = panel_url() + fragment;
@@ -600,13 +606,15 @@ const struct {
 } kSymbols[] = {
     {"show_bird", &Settings::show_bird},     {"show_fpa_num", &Settings::show_fpa_num},
     {"show_vs_num", &Settings::show_vs_num}, {"show_bird_ra", &Settings::show_bird_ra},
-    {"show_flare", &Settings::show_flare},   {"show_glide", &Settings::show_glide},
+    {"show_flare", &Settings::show_flare},   {"show_energy", &Settings::show_energy},
+    {"show_glide", &Settings::show_glide},
     {"show_horizon", &Settings::show_horizon}, {"show_hdg", &Settings::show_hdg},
     {"show_pitch_minor", &Settings::show_pitch_minor}, {"show_runway", &Settings::show_runway},
     {"show_att", &Settings::show_att},       {"show_speed", &Settings::show_speed},
     {"show_alt", &Settings::show_alt},       {"show_vs", &Settings::show_vs},
     {"show_roll", &Settings::show_roll},     {"show_gs", &Settings::show_gs},
-    {"show_tdz", &Settings::show_tdz},
+    {"show_tdz", &Settings::show_tdz},        {"show_rwy_cl", &Settings::show_rwy_cl},
+    {"show_loc", &Settings::show_loc},        {"show_rwy_hdg", &Settings::show_rwy_hdg},
 };
 
 // The same settings with only one symbol drawn (and what it hangs on: the numbers beside the bird need the bird).
@@ -616,7 +624,9 @@ Settings only_symbol(const Settings& s, const std::string& key) {
   f.ladder_step_deg = 0;
   f.tint_on = false;  // drawn once, by the dimmed full pass
   if (key == "show_pitch_minor") f.ladder_step_deg = s.ladder_step_deg;  // the panel's "pitch marks" = the ladder too
-  if (key == "show_fpa_num" || key == "show_vs_num" || key == "show_bird_ra") f.show_bird = true;
+  if (key == "show_fpa_num" || key == "show_vs_num" || key == "show_bird_ra" || key == "show_energy" ||
+      key == "show_flare")
+    f.show_bird = true;
   return f;
 }
 }  // namespace
@@ -875,6 +885,7 @@ void App::connect_sim() {
     sim_.close();
     state_.reset();
     runway_ = nullptr;
+    terrain_.clear();
     t_reconnect_ = now;
     t_connect_ = -1e9;
   }
@@ -917,11 +928,16 @@ void App::update_runway() {
   sim_.anchor_runways(nearby_icaos, state_->lat, state_->lon, (state_->alt_ft - state_->agl_ft) * 0.3048,
                       [](const std::string& m) { log_line(m); });
   refine_runway_heights(nearby_icaos);
-  const Runway* rw = pick_runway(sim_.all_ends(nearby_icaos), state_->lat, state_->lon, state_->trk_true, runway_);
+  // Below 5 kt (parked / lining up / pushback), GPS GROUND TRUE TRACK can be noise or 180 deg reversed: use heading.
+  const double course = state_->gs_kt >= 5.0 ? state_->trk_true : state_->hdg_true;
+  const Runway* rw = pick_runway(sim_.all_ends(nearby_icaos), state_->lat, state_->lon, course, runway_);
   if (rw != runway_) {
-    if (rw) logf("[rwy] selected %s %s hdg %.1f %.0fx%.0f m slope %+.2f", rw->icao.c_str(), rw->name.c_str(), rw->hdg,
-                 rw->length, rw->width, rw->slope);
-    else log_line("[rwy] no runway lined up");
+    if (rw) {
+      const std::string thr_s =
+          rw->thr_m > 0.5 ? (" thr +" + std::to_string(static_cast<int>(std::lround(rw->thr_m))) + " m") : "";
+      logf("[rwy] selected %s %s hdg %.1f %.0fx%.0f m slope %+.2f%s", rw->icao.c_str(), rw->name.c_str(), rw->hdg,
+           rw->length, rw->width, rw->slope, thr_s.c_str());
+    } else log_line("[rwy] no runway lined up");
     runway_ = rw;
   }
 }
@@ -982,8 +998,8 @@ void App::on_state(SimState s) {
   model_.update(s, t_state_);
   terrain_feed(s);
   n_msgs_ += std::max(1, sim_.take_samples());  // data/s above Hz = the paint could not keep up (stale samples skipped)
-  ++n_frames_;
-  redraw();
+  if (redraw()) ++n_frames_;
+  else ++n_gpu_skip_;
 }
 
 void App::replay_step() {
@@ -1000,8 +1016,8 @@ void App::replay_step() {
     terrain_feed(s);
     ++n_msgs_;
   }
-  ++n_frames_;
-  redraw();
+  if (redraw()) ++n_frames_;
+  else ++n_gpu_skip_;
 }
 
 double App::ra_offset() const {
@@ -1372,7 +1388,7 @@ void App::place() {
       logf("[gfx] renderer could not start: %s", to_utf8(gfx_.error()).c_str());
       return;
     }
-    log_line("[gfx] Direct2D + DirectComposition overlay ready");
+    logf("[gfx] Direct2D + DirectComposition overlay ready (%s)", gfx_.info().c_str());
   }
   gfx_.move(x, y, w, h);
   gfx_.show(true);
@@ -1426,14 +1442,15 @@ void App::housekeeping() {
   if (now - last_print_ > 5 && state_) {
     const SimState& s = *state_;
     const double dt = std::max(now - t_stat_, 1e-3);
-    logf("[live] %4.0f Hz  data %4.1f/s  build %4.1f ms  paint %4.1f ms  gs %5.1f kt  agl %6.0f  cam %s%s y/p %+.1f/%+.1f "
+    const std::string skip = n_gpu_skip_ > 0 ? ("  skip " + std::to_string(n_gpu_skip_)) : std::string();
+    logf("[live] %4.0f Hz  data %4.1f/s  build %4.1f ms  paint %4.1f ms%s  gs %5.1f kt  agl %6.0f  cam %s%s y/p %+.1f/%+.1f "
          "vfov %.1f  runway %s  %s",
-         n_frames_ / dt, n_msgs_ / dt, build_ms_, paint_ms_, s.gs_kt, s.agl_ft,
+         n_frames_ / dt, n_msgs_ / dt, build_ms_, paint_ms_, skip.c_str(), s.gs_kt, s.agl_ft,
          camera_source_name(static_cast<CameraSource>(s.cam_source)), s.cam_ok ? "" : "(none)", s.cam_yaw, s.cam_pitch,
          s.cam_vfov,
          runway_ ? (runway_->icao + " " + runway_->name).c_str() : "-",
-         why_.empty() ? "showing" : ("hidden: " + to_utf8(why_)).c_str());
-    n_frames_ = n_msgs_ = 0;
+         !set_.visible ? "off" : why_.empty() ? "showing" : ("hidden: " + to_utf8(why_)).c_str());
+    n_frames_ = n_msgs_ = n_gpu_skip_ = 0;
     t_stat_ = last_print_ = now;
   }
 }
@@ -1499,7 +1516,7 @@ bool App::compute_why() {
   const Front fr = replay ? Front::Sim : front();
   // MSFS in the background sends its data in bursts (seen 11/17: 18–29 msgs/s with gaps over 0.5 s while the settings
   // window was in front), so "the data stopped" waits longer then; a real pause still hides at once through Pause_EX1
-  const bool stale = now_s() - t_state_ > (fr == Front::Birdie ? 2.0 : 0.5);
+  const bool stale = now_s() - t_state_ > (fr == Front::Birdie ? 2.0 : 1.0);
   if (!state_) {
     const bool nosim = !replay && !sim_.connected();
     why_ = nosim ? tr(S::WhySimNotRunning) : tr(S::WhyWaitData);
@@ -1508,6 +1525,7 @@ bool App::compute_why() {
     // the reasons below would judge the last sample: an old one tells a wrong story (the 11/21 log said "slow on the
     // ground" for 40 min of no data, after take-off too). The checks further down still go first, then "data stopped".
     why_.clear();
+    why_key_ = "";
   } else if (const char* r = hide_reason(*state_, holding() ? 0.0 : show_above_kt())) {
     why_ = tr_why(r);
     why_key_ = !std::strcmp(r, "no_chaseplane")   ? "nocp"
@@ -1518,6 +1536,7 @@ bool App::compute_why() {
                                                   : "wait";
   } else {
     why_.clear();
+    why_key_ = "";
   }
   // up high for a while (auto_hide): hidden until the radio altitude drops below the set height again
   if (stale) {
@@ -1582,26 +1601,63 @@ void App::apply_look() {
   if (gfx_ok_) gfx_.set_font_family(hud::font_family(set_.hud_font));
 }
 
-void App::redraw() {
+bool App::redraw() {
   if (!gfx_ok_) {
     compute_why();
-    return;
+    return true;
   }
   const double t0 = now_s();
   if (!flash_.empty() && t0 > flash_until_) flash_.clear();
+  if (edit_.on && !can_edit_border()) {  // left the cockpit view, lost the sim...: nothing is saved
+    PostMessageW(hwnd_, WM_BORDER_END, 0, 0);  // (redraw may run inside the overlay's input hook)
+    return true;
+  }
+  enum class Mode { Blank, Edit, Anim, Full, Flash };
+  Mode mode = Mode::Blank;
+  double anim_p = 0.0;
+  if (edit_.on) {
+    compute_why();
+    mode = Mode::Edit;
+  } else {
+    const bool want = compute_why() && t0 >= anim_hide_until_;
+    if (anim_step(want, t0) < 1.0) {
+      // opening or closing (hud/anim.h); a closing is only drawn while the HUD's place is still known: in the
+      // cockpit view, with data (an outside view or a lost sim ends it at once)
+      anim_p = anim_progress(t0);
+      const bool can = state_ && client_ && box_ && gfx_ok_ && std::strcmp(why_key_, "ext") &&
+                       std::strcmp(why_key_, "nocp") && std::strcmp(why_key_, "nocam") &&
+                       std::strcmp(why_key_, "nosim") && std::strcmp(why_key_, "wait");
+      if (anim_p > 0 && can) {
+        mode = Mode::Anim;
+      } else {
+        if (!can && !hud_on_) anim_p0_ = 0, anim_t0_ = t0;  // nothing to close on: done
+        if (!flash_.empty()) mode = Mode::Flash;
+      }
+    } else if (want) {
+      mode = Mode::Full;
+    } else if (!flash_.empty()) {
+      mode = Mode::Flash;
+    }
+  }
+  if (mode == Mode::Blank && gfx_.blank()) {
+    paint_pending_ = false;
+    build_ms_ *= 0.9;
+    paint_ms_ *= 0.9;
+    return true;
+  }
+  if (!gfx_.ready()) {  // previous GPU / DWM frame is still in flight: do not stall SimConnect or hotkeys
+    paint_pending_ = true;
+    return false;
+  }
+  paint_pending_ = false;
   terrain_frame_.lines = set_.terrain_on ? terrain_.latest() : nullptr;
   terrain_frame_.fill_opacity = set_.terrain_strength;
   if (auto tb = set_.terrain_on ? terrain_border() : std::nullopt) terrain_frame_.border = std::move(*tb);
   else terrain_frame_.border.clear();
   hud::set_terrain(&terrain_frame_);
   hud::CommandList cl;
-  if (edit_.on && !can_edit_border()) {  // left the cockpit view, lost the sim...: nothing is saved
-    PostMessageW(hwnd_, WM_BORDER_END, 0, 0);  // (redraw may run inside the overlay's input hook)
-    return;
-  }
   const auto border = active_border();
-  if (edit_.on) {  // the editor: the HUD faint behind (clipped as it would be), the border and its handles on top
-    compute_why();
+  if (mode == Mode::Edit) {  // the editor: the HUD faint behind (clipped as it would be), the border and its handles on top
     const double W = client_->right - client_->left, H = client_->bottom - client_->top;
     const double ox = box_->left - client_->left, oy = box_->top - client_->top;
     cl = hud::commands(hud::build_scene(model_, *state_, W, H, ox, oy, set_, runway_, L"", t0, &edit_.pts, watermark()),
@@ -1618,28 +1674,15 @@ void App::redraw() {
     e.line1 = tr(edit_.terrain ? S::TerrainBorderHint1 : S::BorderHint1);
     e.line2 = tr(S::BorderHint2);
     hud::append_edit(cl, e);
-  } else if (const bool want = compute_why() && t0 >= anim_hide_until_; anim_step(want, t0) < 1.0) {
-    // opening or closing (hud/anim.h); a closing is only drawn while the HUD's place is still known: in the
-    // cockpit view, with data (an outside view or a lost sim ends it at once)
-    const double p = anim_progress(t0);
-    const bool can = state_ && client_ && box_ && gfx_ok_ && std::strcmp(why_key_, "ext") && std::strcmp(why_key_, "nocp") &&
-                     std::strcmp(why_key_, "nocam") &&
-                     std::strcmp(why_key_, "nosim") && std::strcmp(why_key_, "wait");
-    if (p > 0 && can) {
-      const auto kind = hud::anim_kind(hud_on_ ? set_.anim_in : set_.anim_out);
-      const Settings fs = hud::anim_settings(set_, kind, p);
-      const double ox = box_->left - client_->left, oy = box_->top - client_->top;
-      const auto scene = hud::build_scene(model_, *state_, client_->right - client_->left,
-                                          client_->bottom - client_->top, ox, oy, fs, runway_, flash_, t0,
-                                          border ? &*border : nullptr, watermark());
-      cl = hud::animated_commands(scene, set_.opacity, kind, p, t0);
-    } else if (!can && !hud_on_) {
-      anim_p0_ = 0, anim_t0_ = t0;  // nothing to close on: done
-      if (!flash_.empty()) cl = hud::commands(hud::flash_scene(flash_), set_.opacity);
-    } else if (!flash_.empty()) {
-      cl = hud::commands(hud::flash_scene(flash_), set_.opacity);
-    }
-  } else if (want) {
+  } else if (mode == Mode::Anim) {
+    const auto kind = hud::anim_kind(hud_on_ ? set_.anim_in : set_.anim_out);
+    const Settings fs = hud::anim_settings(set_, kind, anim_p);
+    const double ox = box_->left - client_->left, oy = box_->top - client_->top;
+    const auto scene = hud::build_scene(model_, *state_, client_->right - client_->left,
+                                        client_->bottom - client_->top, ox, oy, fs, runway_, flash_, t0,
+                                        border ? &*border : nullptr, watermark());
+    cl = hud::animated_commands(scene, set_.opacity, kind, anim_p, t0);
+  } else if (mode == Mode::Full) {
     const double ox = box_->left - client_->left, oy = box_->top - client_->top;
     const auto scene = hud::build_scene(model_, *state_, client_->right - client_->left,
                                         client_->bottom - client_->top, ox, oy, set_, runway_, flash_, t0,
@@ -1659,7 +1702,7 @@ void App::redraw() {
     } else {
       cl = hud::commands(scene, set_.opacity);
     }
-  } else if (!flash_.empty()) {
+  } else if (mode == Mode::Flash) {
     cl = hud::commands(hud::flash_scene(flash_), set_.opacity);
   }
   const double t1 = now_s();
@@ -1669,6 +1712,7 @@ void App::redraw() {
   const double t2 = now_s();
   build_ms_ = 0.9 * build_ms_ + 0.1 * (t1 - t0) * 1000;
   paint_ms_ = 0.9 * paint_ms_ + 0.1 * (t2 - t0) * 1000;
+  return true;
 }
 
 // ---------------------------------------------------------------- HUD border (docs/HUD_BORDER.md)
@@ -2049,6 +2093,7 @@ int App::run() {
                                     state_.reset();
                                     runway_ = nullptr;
                                     pause_flags_ = 0;
+                                    terrain_.clear();
                                     redraw();
                                   },
                                   [](const std::string& s) { log_line(s); },
@@ -2065,21 +2110,38 @@ int App::run() {
       housekeeping();
       next_house = now + 0.5;
     }
+    if (paint_pending_ && gfx_ok_ && gfx_.ready()) {
+      if (redraw()) ++n_frames_;
+    }
     double next = next_house;
     if (!replay_rows_.empty()) next = std::min(next, replay_next_);
     if (!flash_.empty()) next = std::min(next, flash_until_ + 0.01);
     if (edit_.on && now - edit_.t0 < 0.4) next = std::min(next, now + 0.016);
-    if (anim_busy(now)) next = std::min(next, now + 0.016);  // openings / closings run even when the sim is quiet
+    if (anim_busy(now) && !paint_pending_) next = std::min(next, now + 0.016);  // openings / closings run even when the sim is quiet
     const DWORD timeout = static_cast<DWORD>(std::clamp((next - now_s()) * 1000.0, 0.0, 500.0));
-    const HANDLE waits[2] = {sim_event_, panel_.event()};
-    const DWORD r =
-        MsgWaitForMultipleObjectsEx(panel_.running() ? 2 : 1, waits, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-    if (r == WAIT_OBJECT_0 + 1) panel_.poll(panel_events_);
-    if (r == WAIT_OBJECT_0 && sim_.connected()) {
+    HANDLE waits[3];
+    DWORD nwaits = 0;
+    const DWORD sim_idx = nwaits;
+    waits[nwaits++] = sim_event_;
+    const DWORD panel_idx = panel_.running() ? nwaits++ : UINT_MAX;
+    if (panel_idx != UINT_MAX) waits[panel_idx] = panel_.event();
+    const DWORD gfx_idx = (paint_pending_ && gfx_ok_ && gfx_.wait_handle()) ? nwaits++ : UINT_MAX;
+    if (gfx_idx != UINT_MAX) waits[gfx_idx] = static_cast<HANDLE>(gfx_.wait_handle());
+    const DWORD r = MsgWaitForMultipleObjectsEx(nwaits, waits, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    bool drew_this_tick = false;
+    if (panel_idx != UINT_MAX && r == WAIT_OBJECT_0 + panel_idx) panel_.poll(panel_events_);
+    if (gfx_idx != UINT_MAX && r == WAIT_OBJECT_0 + gfx_idx) {
+      gfx_.mark_ready();
+      if (redraw()) ++n_frames_;
+      drew_this_tick = true;
+    }
+    if (r == WAIT_OBJECT_0 + sim_idx && sim_.connected()) {
       if (!sim_.dispatch(ev) && !sim_.connected()) {
         state_.reset();
         runway_ = nullptr;
+        terrain_.clear();
       }
+      drew_this_tick = true;
     }
     MSG msg;
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -2087,10 +2149,13 @@ int App::run() {
       TranslateMessage(&msg);
       DispatchMessageW(&msg);
     }
-    if (!replay_rows_.empty() && now_s() >= replay_next_) replay_step();
+    if (!replay_rows_.empty() && now_s() >= replay_next_) {
+      replay_step();
+      drew_this_tick = true;
+    }
     if (!flash_.empty() && now_s() > flash_until_) redraw();
     if (edit_.on && now_s() - edit_.t0 < 0.4) redraw();  // the editor's fade-in, even when the sim sends nothing
-    else if (anim_busy(now_s())) redraw();
+    else if (!drew_this_tick && anim_busy(now_s()) && !paint_pending_) redraw();
     if (opt_.replay_seconds > 0 && now_s() - t_start > opt_.replay_seconds) running_ = false;
   }
   if (!replay_rows_.empty()) timeEndPeriod(1);

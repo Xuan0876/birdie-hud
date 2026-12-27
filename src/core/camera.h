@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Where the HUD's camera comes from. Everything that projects onto the screen reads the cam_* fields of SimState
 // (state.h); a source fills them for each sample:
 //   ChasePlane  its L-vars (cp_*): the head angles, the zoom, the eye offset

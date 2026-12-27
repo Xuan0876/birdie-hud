@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // Port of the reference renderer (reference/native/hudgfx.cpp); the drawing must stay pixel-identical.
 #include "render/d2d.h"
 
@@ -9,7 +9,7 @@
 #include <dcomp.h>
 #include <dwmapi.h>
 #include <dwrite.h>
-#include <dxgi1_2.h>
+#include <dxgi1_3.h>
 #include <wrl/client.h>
 
 #include <algorithm>
@@ -96,13 +96,35 @@ struct D2DRenderer::Impl {
     ComPtr<ID2D1PathGeometry> geo;  // the border itself (hard edge)
     ComPtr<ID2D1ImageBrush> brush;  // blurred, inset by half the feather: the fade
   };
-  std::vector<Mask> masks;  // one per feathered clip (op 7) of the frame being drawn, in order
+  struct MaskCache {
+    int tw = 0, th = 0;
+    float feather = 0;
+    std::vector<D2D1_POINT_2F> pts;
+    Mask mask;
+  };
+  std::vector<Mask> masks;           // one per feathered clip (op 7) of the frame being drawn, in order
+  std::vector<MaskCache> mask_cache; // reused across static frames (skips Widen + Combine + GaussianBlur)
   InputHook input;
   terrain::TerrainGpu terrain;       // op 11: the terrain fill, drawn by Direct3D before the frame
   ID2D1Bitmap1* fill_bmp = nullptr;  // ... its opacity, for this frame
   std::wstring family = L"Bahnschrift";
+  HANDLE latency_wait = nullptr;     // DXGI frame-latency waitable semaphore (non-blocking Present pacing)
+  bool slot_ready = false;           // true once latency_wait was signaled and not yet paired with Present()
+  UINT swap_flags = 0;
+  int gpu_prio = 0;
+  bool flip_discard = false;
   bool blank = false;  // last frame presented was empty
   std::wstring err;
+
+  bool poll_ready() {
+    if (!latency_wait) return true;
+    if (slot_ready) return true;
+    if (WaitForSingleObject(latency_wait, 0) == WAIT_OBJECT_0) {
+      slot_ready = true;
+      return true;
+    }
+    return false;
+  }
 
   void set_err(const wchar_t* what, HRESULT hr) {
     wchar_t buf[256];
@@ -145,8 +167,8 @@ struct D2DRenderer::Impl {
       return hr;
     }
     d3d.As(&dxgi);
-    ComPtr<IDXGIDevice1> d1;
-    if (SUCCEEDED(dxgi.As(&d1))) d1->SetMaximumFrameLatency(1);
+    gpu_prio = 0;
+    if (with_window && dxgi && SUCCEEDED(dxgi->SetGPUThreadPriority(7))) gpu_prio = 7;
 
     D2D1_FACTORY_OPTIONS fo = {};
     hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &fo,
@@ -192,13 +214,34 @@ struct D2DRenderer::Impl {
     sd.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     sd.SampleDesc.Count = 1;
     sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    sd.BufferCount = 2;
-    sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    sd.BufferCount = 3;
+    sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     sd.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+    sd.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
     hr = fac->CreateSwapChainForComposition(d3d.Get(), &sd, nullptr, &swap);
+    if (SUCCEEDED(hr)) {
+      swap_flags = sd.Flags;
+      flip_discard = true;
+    } else {
+      sd.BufferCount = 2;
+      sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+      sd.Flags = 0;
+      swap_flags = 0;
+      flip_discard = false;
+      hr = fac->CreateSwapChainForComposition(d3d.Get(), &sd, nullptr, &swap);
+    }
     if (FAILED(hr)) {
       set_err(L"CreateSwapChainForComposition", hr);
       return hr;
+    }
+    ComPtr<IDXGISwapChain2> swap2;
+    if (swap_flags && SUCCEEDED(swap.As(&swap2))) {
+      swap2->SetMaximumFrameLatency(1);
+      latency_wait = swap2->GetFrameLatencyWaitableObject();
+      slot_ready = false;
+    } else {
+      ComPtr<IDXGIDevice1> d1;
+      if (SUCCEEDED(dxgi.As(&d1))) d1->SetMaximumFrameLatency(1);
     }
     hr = make_target();
     if (FAILED(hr)) {
@@ -227,10 +270,19 @@ struct D2DRenderer::Impl {
   }
 
   void release_device() {
+    if (latency_wait) {
+      CloseHandle(latency_wait);
+      latency_wait = nullptr;
+    }
+    slot_ready = false;
+    swap_flags = 0;
+    gpu_prio = 0;
+    flip_discard = false;
     terrain.release();
     fill_bmp = nullptr;
     fonts.clear();
     masks.clear();
+    mask_cache.clear();
     blurs.clear();
     brush.Reset();
     solid.Reset();
@@ -368,15 +420,22 @@ struct D2DRenderer::Impl {
         masks.push_back(make_mask(p, feather, tw, th));
       } else break;
     }
+    if (mask_cache.size() > masks.size()) mask_cache.resize(masks.size());
   }
 
   Mask make_mask(const std::vector<D2D1_POINT_2F>& p, float feather, int tw, int th) {
     Mask m;
     if (p.size() < 3) return m;
+    const size_t ix = masks.size();  // this mask's own effect (make_mask runs once per op 7, in order)
+    if (ix < mask_cache.size()) {
+      const auto& c = mask_cache[ix];
+      if (c.tw == tw && c.th == th && c.feather == feather && c.pts.size() == p.size() &&
+          std::memcmp(c.pts.data(), p.data(), p.size() * sizeof(D2D1_POINT_2F)) == 0)
+        return c.mask;
+    }
     m.geo = geometry(p, true, true);
     if (!m.geo || feather < 0.5f) return m;
     HRESULT hr = S_OK;
-    const size_t ix = masks.size();  // this mask's own effect (make_mask runs once per op 7, in order)
     if (blurs.size() <= ix) blurs.resize(ix + 1);
     ComPtr<ID2D1Effect>& blur = blurs[ix];
     if (!blur) hr = dc->CreateEffect(CLSID_D2D1GaussianBlur, &blur);
@@ -413,6 +472,8 @@ struct D2DRenderer::Impl {
     dc->CreateImageBrush(out.Get(),
                          D2D1::ImageBrushProperties(D2D1::RectF(0, 0, static_cast<float>(tw), static_cast<float>(th))),
                          &m.brush);
+    if (mask_cache.size() <= ix) mask_cache.resize(ix + 1);
+    mask_cache[ix] = MaskCache{tw, th, feather, p, m};
     return m;
   }
 
@@ -504,7 +565,9 @@ struct D2DRenderer::Impl {
           col.a *= std::clamp(cm[i], 0.0f, 1.0f);
           brush->SetColor(col);
           dc->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);  // FillOpacityMask needs it
-          dc->FillOpacityMask(fill_bmp, brush.Get(), nullptr, nullptr);
+          const D2D1_SIZE_F sz = dc->GetSize();
+          const D2D1_RECT_F dst = D2D1::RectF(0.0f, 0.0f, sz.width, sz.height);
+          dc->FillOpacityMask(fill_bmp, brush.Get(), &dst, nullptr);
           dc->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         }
         i += 19;
@@ -590,7 +653,7 @@ bool D2DRenderer::move(int x, int y, int w, int h) {
   if (resize && d_->swap) {
     d_->dc->SetTarget(nullptr);
     d_->target.Reset();
-    HRESULT hr = d_->swap->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0);
+    HRESULT hr = d_->swap->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, d_->swap_flags);
     if (FAILED(hr)) {
       d_->set_err(L"ResizeBuffers", hr);
       return false;
@@ -626,15 +689,36 @@ void D2DRenderer::set_input(InputHook hook) {
 }
 HWND D2DRenderer::hwnd() const { return d_->hwnd; }
 
+bool D2DRenderer::ready() const { return d_->poll_ready(); }
+void* D2DRenderer::wait_handle() const { return d_->latency_wait; }
+void D2DRenderer::mark_ready() {
+  if (d_->latency_wait) d_->slot_ready = true;
+}
+bool D2DRenderer::blank() const { return d_->blank; }
+std::string D2DRenderer::info() const {
+  char buf[96];
+  std::snprintf(buf, sizeof buf, "gpu prio %d, %s%s", d_->gpu_prio,
+                d_->flip_discard ? "flip-discard" : "flip-sequential",
+                d_->latency_wait ? ", waitable" : "");
+  return buf;
+}
+
 bool D2DRenderer::frame(const hud::CommandList& cl) {
   if (!d_->dc || !d_->swap) return false;
   if (cl.cmds.empty() && d_->blank) return true;  // nothing to draw and the screen is already clear
+  if (d_->latency_wait && !d_->poll_ready()) {
+    if (WaitForSingleObject(d_->latency_wait, 100) != WAIT_OBJECT_0) return true;
+    d_->slot_ready = true;
+  }
   const auto f = to_floats(cl);
   d_->prepare(f.data(), static_cast<int>(f.size()), d_->w, d_->h);
   d_->dc->BeginDraw();
   d_->draw_cmds(f.data(), static_cast<int>(f.size()), cl.text.c_str(), static_cast<int>(cl.text.size()));
   HRESULT hr = d_->dc->EndDraw();
-  if (SUCCEEDED(hr)) hr = d_->swap->Present(0, 0);
+  if (SUCCEEDED(hr)) {
+    hr = d_->swap->Present(0, 0);
+    if (SUCCEEDED(hr) && d_->latency_wait) d_->slot_ready = false;
+  }
   d_->blank = cl.cmds.empty();
   if (FAILED(hr)) {
     d_->set_err(L"EndDraw/Present", hr);

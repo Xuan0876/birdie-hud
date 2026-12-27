@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "hud/scene.h"
 
 #include <algorithm>
@@ -616,6 +616,41 @@ void misc(Batch& B, const SimState& s, const Settings& set) {
   }
 }
 
+// Bottom 4-dot LOC deviation diamond, driven by the picked runway's geometry. Auto-hides below 50 ft RA (or on the
+// ground) so flare and rollout stay uncluttered with only the conformal runway centreline. Moves up automatically when
+// a bottom compass arc (Boeing) or bottom bank scale (fighter) occupies the lower centre.
+void loc_deviation(Batch& B, const RunwayAlign& align, const SimState& p, const Settings& set) {
+  if (!set.show_loc || p.on_ground >= 0.5 || p.radio_alt_ft < 50.0) return;
+  if (align.dist_thr_m > 28000.0) return;
+  double y = 855.0;
+  if (set.sty_hdg == "arc") y = std::min(y, 696.0 + set.hdg_dy * ONE_DEG);
+  if (set.sty_roll == "bottom") y = std::min(y, 784.0 + set.roll_dy * ONE_DEG);
+  constexpr double kDot = 52.0;
+  const double sw = 2.4, cw = 2.6, dw = 3.2;
+  B.line(Polyline{{CX, y - 13.0}, {CX, y + 13.0}}, cw, true);
+  for (int k : {-2, -1, 1, 2}) {
+    const double cx = CX + k * kDot;
+    Polyline c;
+    c.reserve(16);
+    for (int i = 0; i < 16; ++i) {
+      const double a = 2.0 * kPi * i / 16.0;
+      c.push_back({cx + 4.8 * std::cos(a), y + 4.8 * std::sin(a)});
+    }
+    B.line(c, sw, true, true);
+  }
+  const double d = align.loc_dots;
+  if (d < -2.1) {
+    const double x = CX - 2.15 * kDot;
+    B.line(Polyline{{x, y - 9.5}, {x - 15.0, y}, {x, y + 9.5}}, dw, true, true);
+  } else if (d > 2.1) {
+    const double x = CX + 2.15 * kDot;
+    B.line(Polyline{{x, y - 9.5}, {x + 15.0, y}, {x, y + 9.5}}, dw, true, true);
+  } else {
+    const double x = CX + d * kDot;
+    B.line(Polyline{{x - 15.0, y}, {x, y - 9.5}, {x + 15.0, y}, {x, y + 9.5}}, dw, true, true);
+  }
+}
+
 // Every airframe-fixed symbol, each group through its own layout transform. Returns the Airbus altitude drum, if
 // any (drawn later inside its window).
 std::optional<Drum> fixed_symbols(Batch& B, const SimState& p, const HudFilters& filt, const Settings& set,
@@ -876,6 +911,13 @@ Scene build_scene(const Model& model, const SimState& s, double W, double H, dou
     for (const auto& m : geo.tdz_marks) B.line(sh(m), std::max(1.2, 1.8 * sc), false, true);
     for (const auto& m : geo.tdz_end) B.fill(sh(m));
   }
+  // conformal runway centreline (extended ahead of threshold + lighter dashed line on the surface)
+  if (set.show_rwy_cl) {
+    const double w_ext = std::max(1.3, 2.2 * sc);
+    const double w_in = std::max(1.1, 1.5 * sc);
+    for (const auto& seg : geo.rwy_ext_cl) B.line(sh(seg), w_ext);
+    for (const auto& seg : geo.rwy_in_cl) B.line(sh(seg), w_in);
+  }
   if (rp && !rp->empty() && set.show_runway) {
     if (!rwy_label.empty()) {
       Vec2 bmax = (*rp)[0];
@@ -902,6 +944,26 @@ Scene build_scene(const Model& model, const SimState& s, double W, double H, dou
   }
   for (const auto& [a, b] : conf.hdg_ticks) B.line(Polyline{a, b}, std::max(1.3, 2.4 * sc));
   for (const auto& l : conf.hdg_labels) B.text(l.p.x, l.p.y, l.txt, 26 * sc, kMid, false, l.ang, 10 * sc);
+  // conformal runway true heading marker on the horizon: hollow triangle pointing down at the horizon, clear of the
+  // heading ticks below it and tilted with the horizon during banks
+  if (runway && set.show_rwy_hdg) {
+    const double az = runway->hdg;
+    const auto q = fr.pix(dir_deg(az, 0.0));
+    const auto l = fr.pix(dir_deg(az - 0.5, 0.0));
+    const auto r = fr.pix(dir_deg(az + 0.5, 0.0));
+    if (q && l && r) {
+      Vec2 right = *r - *l;
+      const double len = std::hypot(right.x, right.y);
+      if (len > 1e-3) {
+        right = (1.0 / len) * right;
+        const Vec2 up{right.y, -right.x};  // screen y points down
+        const Vec2 tip = *q + (3.0 * sc) * up;
+        const double h_tri = 12.5 * sc, hw_tri = 7.5 * sc;
+        B.line(Polyline{tip, tip + h_tri * up - hw_tri * right, tip + h_tri * up + hw_tri * right},
+               std::max(1.5, 2.6 * sc), false, true);
+      }
+    }
+  }
   for (const auto& rung : conf.rungs) {
     for (const auto& seg : rung.segs) B.line(seg, w);
     for (const auto& l : rung.labels)
@@ -917,18 +979,24 @@ Scene build_scene(const Model& model, const SimState& s, double W, double H, dou
     const double x = bird->x, y = bird->y;
     const double r = (13.0 * sc + 2) * set.bird_size;
     const double bw = std::max(1.8, 3.6 * sc);
-    // the flight path symbol: circle radius cr, wings out to `wing`, tail up to `tail` (0 = none)
+    // the flight path symbol: circle radius cr (or hollow diamond body), wings out to `wing`, tail up to `tail` (0 = none)
     const std::string& st = set.sty_fpv;
+    const bool diamond_bird = st == "diamond";
     double cr = r, wing = 3 * r, tail = 2.1 * r;
     bool wings = true;
-    if (st == "boeing") cr = 0.9 * r, wing = 3.3 * r, tail = 1.9 * r;
+    if (diamond_bird) cr = 1.38 * r, wing = 3.0 * r, tail = 2.38 * r;
+    else if (st == "boeing") cr = 0.9 * r, wing = 3.3 * r, tail = 1.9 * r;
     else if (st == "fighter") cr = 0.8 * r, wing = 2.5 * r, tail = 2.0 * r;
     else if (st == "minimal") cr = 0.85 * r, wing = 2.0 * r, tail = 0;
     else if (st == "ring") wing = 1.6 * r, tail = 0, wings = false;
     else if (st == "cross") cr = 0.7 * r, wing = 1.7 * r, tail = 0, wings = false;
-    Polyline circ;
-    for (double a : linspace(0, 2 * kPi, 25)) circ.push_back({x + cr * std::cos(a), y + cr * std::sin(a)});
-    B.line(circ, bw, false, true);
+    if (diamond_bird) {
+      B.line(Polyline{{x, y - cr}, {x + cr, y}, {x, y + cr}, {x - cr, y}}, bw, false, true);
+    } else {
+      Polyline circ;
+      for (double a : linspace(0, 2 * kPi, 25)) circ.push_back({x + cr * std::cos(a), y + cr * std::sin(a)});
+      B.line(circ, bw, false, true);
+    }
     if (wings) {
       B.line(Polyline{{x - cr, y}, {x - wing, y}}, bw);
       B.line(Polyline{{x + cr, y}, {x + wing, y}}, bw);
@@ -944,36 +1012,67 @@ Scene build_scene(const Model& model, const SimState& s, double W, double H, dou
         B.line(Polyline{{x + cr * ca, y + cr * sa}, {x + 1.7 * r * ca, y + 1.7 * r * sa}}, bw);
       }
     }
-    // flight path acceleration (Boeing HGS): a caret off the left wing, above it when gaining speed; 1 kt/s is about
-    // 3 degrees (along-path acceleration / g, in radians)
-    double caret = 0;
-    if (set.show_accel) {
+    // flight path acceleration / energy chevrons: along-path acceleration / g (~3 deg per kt/s), above the wings when
+    // gaining energy and below when decelerating. Airbus: symmetric inward chevrons (> <) outside both wings; Boeing
+    // HGS: single caret (>) off the left wing.
+    double caret_l = 0, caret_r = 0;
+    if (set.show_energy) {
+      const double acc = model.filters().rate * 0.514444 / 9.80665;  // kt/s -> g
+      const double off = std::clamp(deg(acc), -6.0, 6.0) * fr.f * kPi / 180.0;
+      const double gap = 0.45 * r, dx = 1.05 * r, dy = 0.72 * r, cw = std::max(1.6, 3.0 * sc);
+      const double lx = x - wing - gap, rx = x + wing + gap, cy = y - off;
+      B.line(Polyline{{lx - dx, cy - dy}, {lx, cy}, {lx - dx, cy + dy}}, cw);
+      B.line(Polyline{{rx + dx, cy - dy}, {rx, cy}, {rx + dx, cy + dy}}, cw);
+      caret_l = caret_r = gap + dx;
+    } else if (set.show_accel) {
       const double acc = model.filters().rate * 0.514444 / 9.80665;  // kt/s -> g
       const double off = std::clamp(deg(acc), -6.0, 6.0) * fr.f * kPi / 180.0;
       const double cx = x - wing - 5 * sc - 2, cy = y - off, k = 9 * sc + 2;
       B.line(Polyline{{cx - k, cy - k}, {cx, cy}, {cx - k, cy + k}}, bw);
-      caret = k + 5 * sc + 2;
+      caret_l = k + 5 * sc + 2;
     }
     if (fpa && set.show_fpa_num) {  // current flight path angle, right of the wing
       const double v = round1(*fpa);
-      B.text(x + wing + 7, y + 8 * sc + 1, (v < 0 ? kMinus : L"") + fmt("%.1f", std::abs(v)), 24 * sc + 2, kStart);
+      B.text(x + wing + 7 + caret_r, y + 8 * sc + 1, (v < 0 ? kMinus : L"") + fmt("%.1f", std::abs(v)), 24 * sc + 2,
+             kStart);
     }
-    // flare helper, blinking: + on the profile; ++ still steeper than it (keep pulling), or with flare_pull off (the
-    // reference) flatter than it
-    if (flare && flare->on && (flare->n == 1 || flare->n == (set.flare_pull ? 0 : 2))) {
-      const double arm = 0.55 * r;
-      const double yc = y - (tail > 0 ? tail : cr + 0.4 * r) - 10 * sc - arm - 2;
-      std::vector<double> xs;
-      if (flare->n == 1) xs = {x};
-      else xs = {x - arm - 5 * sc - 2, x + arm + 5 * sc + 2};
-      for (double xc : xs) {
-        B.line(Polyline{{xc - arm, yc}, {xc + arm, yc}}, bw);
-        B.line(Polyline{{xc, yc - arm}, {xc, yc + arm}}, bw);
+    // flare helper:
+    //   plus         : blinking + on the profile; ++ still steeper than it (or flatter with flare_pull off)
+    //   arrows       : Airbus A320 dual up-arrows rooted on the wings (steady on profile, blinking when steeper)
+    //   arrows_float : dual up-arrows floating with a clean gap above the wings
+    if (flare) {
+      const bool on_prof = flare->n == 1;
+      const bool too_steep = flare->n == (set.flare_pull ? 0 : 2);
+      if (set.sty_flare == "plus") {
+        if (flare->on && (on_prof || too_steep)) {
+          const double arm = 0.55 * r;
+          const double yc = y - (tail > 0 ? tail : cr + 0.4 * r) - 10 * sc - arm - 2;
+          std::vector<double> xs;
+          if (on_prof) xs = {x};
+          else xs = {x - arm - 5 * sc - 2, x + arm + 5 * sc + 2};
+          for (double xc : xs) {
+            B.line(Polyline{{xc - arm, yc}, {xc + arm, yc}}, bw);
+            B.line(Polyline{{xc, yc - arm}, {xc, yc + arm}}, bw);
+          }
+        }
+      } else if (on_prof || (too_steep && flare->on)) {
+        const bool floating = set.sty_flare == "arrows_float" || !wings;
+        const double ax = (floating ? 2.08 : 2.02) * r;
+        const double y_bot = y - (floating ? 0.48 : 0.12) * r;
+        const double y_top = y - (floating ? std::max(tail + 0.35 * r, 2.65 * r) : std::max(tail, 2.38 * r));
+        const double hw = (floating ? 0.48 : 0.46) * r, hh = 0.72 * r;
+        const double aw = std::max(1.8, 3.0 * sc);
+        for (double sgn : {-1.0, 1.0}) {
+          const double xc = x + sgn * ax;
+          B.line(Polyline{{xc, y_bot}, {xc, y_top}}, aw);
+          B.line(Polyline{{xc - hw, y_top + hh}, {xc, y_top}, {xc + hw, y_top + hh}}, aw);
+        }
       }
     }
     if (vs_fpm && set.show_vs_num) {  // vertical speed (fpm), left of the wing
       const long long v = pyround(*vs_fpm / 10.0) * 10;
-      B.text(x - wing - 7 - caret, y + 8 * sc + 1, (v < 0 ? kMinus : L"") + fmt("%lld", std::llabs(v)), 24 * sc + 2, kEnd);
+      B.text(x - wing - 7 - caret_l, y + 8 * sc + 1, (v < 0 ? kMinus : L"") + fmt("%lld", std::llabs(v)), 24 * sc + 2,
+             kEnd);
     }
     if (bird_ra) B.text(bird_ra->x, bird_ra->y, bird_ra->txt, bird_ra->px, kMid);
   }
@@ -982,6 +1081,7 @@ Scene build_scene(const Model& model, const SimState& s, double W, double H, dou
   if (T) {
     const Groups g = groups(set);
     const auto d = fixed_symbols(B, p, model.filters(), set, g);
+    if (geo.rwy_align && set.show_loc) loc_deviation(B, *geo.rwy_align, p, set);
     if (!watermark.empty()) {  // test builds: over the top of the altitude tape, wherever the layout puts it, even
       B.set_xform(g.alt);      // with the tape turned off
       B.text(1095.0, tape_span(set, set.alt_len).top - 18.0, watermark, 22, kMid, true);

@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 // The terrain data on disk: where it lives, what is there, how much room it takes, and getting more.
 //
 // Folder (default %LOCALAPPDATA%\Birdie\dem, the user can move it):

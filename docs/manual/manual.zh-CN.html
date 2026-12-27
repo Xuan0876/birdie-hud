@@ -30,7 +30,7 @@
     </div>
   </div>
   <div class="foot">
-    Birdie by Naux, built together with Claude Opus 5.5 (Anthropic) · GPL-3.0<br>
+    Birdie by Naux · Copyright (C) 2026 Naux · GPL-3.0<br>
     https://github.com/Xuan0876/birdie-hud · {{date}}
   </div>
 </section>
@@ -40,8 +40,8 @@
 <p>核心符号是<b>飞行路径矢量</b>，也就是"小鸟"：它标出飞机实际飞去的方向。在 2D 屏幕上很难判断下滑道和接地点，小鸟补上了这条线索：把小鸟放在跑道的瞄准点上，飞机就朝那里飞。</p>
 <p>围绕小鸟，Birdie 画出两类符号：</p>
 <ul>
-  <li><b>与外界景物对齐的保形符号</b>：地平线、航向刻度、俯仰刻度、下滑参考线、跑道轮廓和接地区标志。它们贴在真实的地平线和跑道上，随视角移动。</li>
-  <li><b>固定在机体上的仪表</b>：速度带、高度带、升降速度、坡度刻度、无线电高度、拉平提示等。</li>
+  <li><b>与外界景物对齐的保形符号</b>：地平线、航向刻度、俯仰刻度、下滑参考线、跑道轮廓、接地区标志、跑道延长中线和跑道航向标。它们贴在真实的地平线和跑道上，随视角移动。</li>
+  <li><b>固定在机体上的仪表</b>：速度带、高度带、升降速度、坡度刻度、无线电高度、几何中线偏移菱形、能量尖括号和拉平提示等。</li>
 </ul>
 <p>默认是空客的样子；另有波音、战斗机、极简三套预设，每个元素的样式、大小、位置、颜色都能单独设置（第 7 章）。另有两样可选、默认关着：在 HUD 范围里铺一层背景色（第 7 章），以及在 HUD 上画出地形（第 8 章）。</p>
 <div class="note">Birdie 只做 HUD 这一件事。</div>
@@ -102,7 +102,7 @@
   <tr><td class="nb">17</td><td class="k">气压</td><td>高度带下面：气压设定（hPa）。关掉“小鸟下的 RA”时，无线电高度也显示在这里。</td></tr>
   <tr><td class="nb">18</td><td class="k">升降速度指针</td><td>高度带右边，数字是百 ft/min。</td></tr>
 </table>
-<p class="small">每个符号都能在设置窗口的"符号"页里单独开关（第 6 章）。</p>
+<p class="small">此外，空客预设还默认显示小鸟双翼外侧的<b>能量尖括号</b>（<code>&gt; &lt;</code>，高于翼线表示加速、低于表示减速）以及短五边<b>水平对中引导</b>（跑道延长中线、地平线跑道航向倒三角、底部 4 点中线偏移菱形；第 4 章）。所有 21 个符号都能在设置窗口的"符号"页里单独开关（第 6 章）。</p>
 
 <h2><span class="n">4</span>进近和落地</h2>
 <h3>把小鸟放在瞄准点上</h3>
@@ -116,14 +116,22 @@
 </ul>
 <p>显示方式可选"瞄准点和终点"（默认）、"全部标志"、"只标终点"。终点是跑道两侧的一对短实块。</p>
 <div class="note">已知问题：在部分跑道上，Birdie 画的瞄准点标志和地景里的大白块相比，前后约差半块。</div>
+<h3>短五边水平对中引导</h3>
+<p>除了跑道轮廓，Birdie 还基于所选跑道的几何数据提供三项水平对中参考（均可独立开关）：</p>
+<ul>
+  <li><b>跑道中线</b>：入口前向外延伸 2 km 的水平延长虚线（近密远疏），以及道面上的轻细虚线，目视看线是否笔直就能判断是否对中。</li>
+  <li><b>中线偏移（几何 LOC 菱形）</b>：画面底部的 4 点空心菱形，远端按 0.8°/点、最后 2.8 km 平滑收束到入口处 1 点 = 半条跑道宽；超出 ±2.1 点贴边变半菱形。无线电高度低于 50 ft 或在地面自动隐藏；使用波音底部罗盘或战斗机底部坡度刻度时会自动上移避让。</li>
+  <li><b>跑道航向</b>：地平线上方的空心倒三角，标出跑道真航向，大侧风进近时对照小鸟即可看出航迹是否平行跑道。</li>
+</ul>
+<div class="note">支持内移入口（displaced threshold）：跑道轮廓按真机 HUD 规范框住可用着陆区（内移入口至远端），接地区标志、跑道延长中线与底部中线偏移菱形均从真实着陆入口起算。</div>
 <h3>拉平提示</h3>
-<p>离地 50 ft 以下（可调），小鸟上方会闪烁拉平提示。它比较你现在的航迹角和一条理想的拉平曲线：40 ft 开始拉平，到 10 ft 时航迹角收到 −0.5°（三个数都可调，第 6 章"符号细节"）。</p>
+<p>离地 50 ft 以下（可调），小鸟旁会出现拉平提示。它比较你现在的航迹角和一条理想的拉平曲线：40 ft 开始拉平，到 10 ft 时航迹角收到 −0.5°（三个数都可调，第 6 章"符号细节"）。默认样式为空客翼上双向上箭头，也可以在"符号细节"里切换为翼上微悬双箭或经典 <code>+ / ++</code>。</p>
 <div class="flare">
-  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="74" r="11"/><path d="M69 74H47M91 74H113M80 63V51"/><path d="M73 32H87M80 25V39"/></g></svg>+ 正在曲线上，保持</div>
-  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="74" r="11"/><path d="M69 74H47M91 74H113M80 63V51"/><path d="M57 32H71M64 25V39M89 32H103M96 25V39"/></g></svg>++ 还太陡，继续拉</div>
-  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="74" r="11"/><path d="M69 74H47M91 74H113M80 63V51"/></g></svg>不显示：已经比曲线平，别再拉</div>
+  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="76" r="11"/><path d="M69 76H47M91 76H113M80 65V52"/><path d="M58 75V44M52 52L58 44L64 52M102 75V44M96 52L102 44L108 52"/></g></svg>双箭头常亮：正在曲线上，保持</div>
+  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="76" r="11"/><path d="M69 76H47M91 76H113M80 65V52"/><path d="M58 75V44M52 52L58 44L64 52M102 75V44M96 52L102 44L108 52" stroke-dasharray="6 4"/><path d="M58 34V27M102 34V27M46 40L41 35M114 40L119 35" stroke-width="2"/></g></svg>双箭头闪烁：还太陡，继续拉</div>
+  <div><svg viewBox="0 0 160 110"><g fill="none" stroke="#57f27f" stroke-width="3" stroke-linecap="square"><circle cx="80" cy="76" r="11"/><path d="M69 76H47M91 76H113M80 65V52"/></g></svg>不显示：已经比曲线平，别再拉</div>
 </div>
-<p>"正好"的范围可以在"符号细节"里调（默认 ±0.3°）。跑道有坡度时，Birdie 会把坡度扣掉再比较。</p>
+<p>"正好"的范围可以在"符号细节"里调（默认 ±0.3°）；经典加号模式下 <code>+</code> 表示正在曲线上、<code>++</code> 表示还太陡。跑道有坡度时，Birdie 会把坡度扣掉再比较。</p>
 <h3>侧风模式</h3>
 <div class="side">
   <img src="img/crosswind.png" alt="">
@@ -178,12 +186,12 @@
   <img src="img/panel-symbols.zh-CN.png" alt="">
   <div>
     <h3>符号</h3>
-    <p>17 个符号分三组：飞行路径（小鸟、航迹角、升降速度、RA 高度、拉平提示、下滑线）、天地（地平线、航向、俯仰刻度、跑道、接地区）、仪表（机头、速度、高度、升降、坡度、地速与风）。</p>
+    <p>21 个符号分三组：飞行路径（小鸟、航迹角、升降速度、RA 高度、拉平提示、能量尖括号、下滑线）、天地（地平线、航向、俯仰刻度、跑道、接地区、跑道中线、中线偏移、跑道航向）、仪表（机头、速度、高度、升降、坡度、地速与风）。</p>
     <p>点一下开关一个符号。鼠标悬停在某个符号上时，HUD 上对应的那一笔会亮起来，其余变暗，方便对照。</p>
     <p><b>符号细节</b>：图标下面是几个符号自己的设置，每段带着那个符号的小图标；符号关着时这一段变暗，但仍然能调。</p>
     <table>
       <tr><td class="k">接地区</td><td>规则（ICAO / FAA）和显示方式（瞄准点和终点 / 全部标志 / 只标终点），见第 4 章。</td></tr>
-      <tr><td class="k">拉平提示</td><td>"正好"的范围（默认 ±0.3°）、从多高开始提示（50 ft）、开始拉平的高度（40 ft）、拉平结束的高度（10 ft）、接地时的航迹角（−0.5°）。</td></tr>
+      <tr><td class="k">拉平提示</td><td>样式（双箭头 / 微悬双箭 / 加号 +）、"正好"的范围（默认 ±0.3°）、从多高开始提示（50 ft）、开始拉平的高度（40 ft）、拉平结束的高度（10 ft）、接地时的航迹角（−0.5°）。</td></tr>
       <tr><td class="k">俯仰刻度</td><td>长刻度间隔：关、3°、5°（默认）、6°、10°。</td></tr>
       <tr><td class="k">RA 高度</td><td>从多高开始在小鸟下显示无线电高度，默认 2,500 ft。</td></tr>
       <tr><td class="k">整体 · 显示延迟补偿</td><td>HUD 总比模拟器画面晚一点。这里设的毫秒数会把姿态往前外推，抵消延迟。转弯时 HUD 落后就加一点（0–150 ms，默认 0）。</td></tr>
@@ -205,14 +213,14 @@
   <div>
     <h3>各部分的样式</h3>
     <table>
-      <tr><td class="k">飞行路径符号</td><td>空客、波音、战斗机、极简、圆环、十字</td></tr>
+      <tr><td class="k">飞行路径符号</td><td>空客、菱形、波音、战斗机、极简、圆环、十字</td></tr>
       <tr><td class="k">速度 / 高度</td><td>空客（刻度带）、波音（刻度带 + 读数框）、只要读数框</td></tr>
       <tr><td class="k">升降速度</td><td>指针、数字</td></tr>
       <tr><td class="k">俯仰刻度</td><td>空客、波音、战斗机、极简</td></tr>
       <tr><td class="k">航向</td><td>地平线上、底部罗盘、顶部航向带</td></tr>
       <tr><td class="k">坡度</td><td>空客、波音、底部</td></tr>
     </table>
-    <p>"加速度尖括号（波音）"在小鸟左翼旁画一个尖括号，在上面表示正在加速。</p>
+    <p>"加速度尖括号（波音）"在小鸟左翼旁画一个尖括号，在上面表示正在加速（与空客预设默认开启的对称能量尖括号自动互斥切换）。</p>
     <h3>颜色与线条</h3>
     <p>颜色（绿、柔绿、黄绿、白、青、琥珀、品红或自定）、字体（Bahnschrift、Consolas、Segoe UI、Arial Narrow）、描边（线条下的暗边，帮助在亮背景上看清）、光晕。</p>
   </div>
@@ -322,6 +330,7 @@
   <tr><td class="k">转弯时 HUD 跟不上</td><td>加一点显示延迟补偿（第 6 章"符号细节"），每次 10–20 ms 试。</td></tr>
   <tr><td class="k">工具栏里没有小鸟</td><td>装完游戏内面板要重启模拟器；在"细调 → 游戏内面板"里看状态和路径。</td></tr>
   <tr><td class="k">快捷键没反应</td><td>可能被别的程序占用了，在"快捷键"页里换一个。</td></tr>
+  <tr><td class="k">点小鸟提示面板服务没启动</td><td>默认端口 47820 与备选端口段均被占用或被安全软件拦截。退出后重新打开 Birdie；如仍失败请查看 <code>birdie.log</code>。</td></tr>
 </table>
 <h3>日志和反馈</h3>
 <p>日志在 <code>%APPDATA%\Birdie\birdie.log</code>（"细调 → 日志"可以直接打开），设置在同一个文件夹的 <code>settings.json</code>。反馈问题请到 https://github.com/Xuan0876/birdie-hud/issues 开一个 Issue，写清楚做了什么、看到了什么，附上日志、机型、屏幕尺寸，有截图更好。</p>
@@ -343,10 +352,10 @@
   <li>默认用 ChasePlane；MSFS 原生镜头还是 Beta，模拟器更新后可能失效。没有飞行指引（FD）。</li>
 </ul>
 <h3>许可与署名</h3>
-<p>Birdie 是自由软件，按 GNU 通用公共许可证第 3 版（GPL-3.0）发布，不提供任何担保。源代码：https://github.com/Xuan0876/birdie-hud。HUD 的版式参考了 FlyByWire A32NX 的 HUD（GPL-3.0）；第三方组件的许可见发布包里的 <code>THIRD_PARTY_NOTICES.md</code> 和 <code>licenses</code> 文件夹。</p>
+<p>Copyright (C) 2026 Naux。Birdie 是自由软件，按 GNU 通用公共许可证第 3 版（GPL-3.0-only）并附 §7(b)/(c) 署名保留条款发布（见发布包里的 <code>LICENSE.txt</code> 与 <code>NOTICE.txt</code>），不提供任何担保。任何衍生作品或嵌入 Birdie 原创代码 / 功能的软件，须在源码声明与界面的适当法律声明（如关于页、许可说明）中保留作者 <b>Naux</b> 的署名，并标明修改状态。源代码：https://github.com/Xuan0876/birdie-hud。HUD 的版式参考了 FlyByWire A32NX 的 HUD（GPL-3.0）；第三方组件的许可见发布包里的 <code>THIRD_PARTY_NOTICES.md</code> 和 <code>licenses</code> 文件夹。</p>
 <p>地形的高程数据：produced using Copernicus WorldDEM-30 / -90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved。Copernicus 计划的主管机构对这些数据的任何使用均不承担责任，也没有认可 Birdie。</p>
 <p>Microsoft Flight Simulator、ChasePlane、FlyByWire、FSLabs、Fenix、Airbus、Boeing 是各自所有者的商标；Birdie 与它们没有关联，也没有得到它们的认可。</p>
-<p>Birdie by Naux, built together with Claude Opus 5.5 (Anthropic).</p>
+<p>Birdie by Naux.</p>
 
 </body>
 </html>

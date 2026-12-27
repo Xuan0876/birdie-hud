@@ -1,4 +1,4 @@
-// Birdie — HUD overlay for MSFS 2024. GPL-3.0-only.
+// Birdie — HUD overlay for MSFS 2024. Copyright (C) 2026 Naux. GPL-3.0-only (+ §7(b) attribution, see NOTICE).
 #include "core/settings.h"
 
 #include <algorithm>
@@ -60,9 +60,13 @@ void each_field(Settings& s, F&& f) {
   f("flare_lo_ft", s.flare_lo_ft);
   f("flare_end_deg", s.flare_end_deg);
   f("flare_pull", s.flare_pull);
+  f("sty_flare", s.sty_flare);
   f("show_tdz", s.show_tdz);
   f("tdz_rule", s.tdz_rule);
   f("tdz_style", s.tdz_style);
+  f("show_rwy_cl", s.show_rwy_cl);
+  f("show_loc", s.show_loc);
+  f("show_rwy_hdg", s.show_rwy_hdg);
   f("language", s.language);
   f("ui_style", s.ui_style);
   f("camera_source", s.camera_source);
@@ -101,6 +105,7 @@ void each_field(Settings& s, F&& f) {
   f("sty_ladder", s.sty_ladder);
   f("sty_hdg", s.sty_hdg);
   f("sty_roll", s.sty_roll);
+  f("show_energy", s.show_energy);
   f("show_accel", s.show_accel);
   f("hud_font", s.hud_font);
   f("hud_color", s.hud_color);
@@ -179,7 +184,8 @@ struct LookStr {
 };
 const std::vector<const char*> kAnims = {"none", "fade", "iris", "boot", "scan", "assemble"};
 const LookStr kLookStrs[] = {
-    {"sty_fpv", &Settings::sty_fpv, {"airbus", "boeing", "fighter", "minimal", "ring", "cross"}},
+    {"sty_fpv", &Settings::sty_fpv, {"airbus", "diamond", "boeing", "fighter", "minimal", "ring", "cross"}},
+    {"sty_flare", &Settings::sty_flare, {"arrows", "arrows_float", "plus"}},
     {"sty_speed", &Settings::sty_speed, {"airbus", "boeing", "box"}},
     {"sty_alt", &Settings::sty_alt, {"airbus", "boeing", "box"}},
     {"sty_vs", &Settings::sty_vs, {"needle", "digital"}},
@@ -231,6 +237,7 @@ bool tint_edge_ok(const std::string& e) { return e == "hard" || e == "feather" |
 
 bool is_look_key(const std::string& key) {
   if (key == "show_accel") return true;
+  if (key == "sty_flare") return false;
   // animations, the flare cue and the touchdown zone are not part of a preset
   for (const char* other : {"anim", "flare", "tdz", "hud_preset"})
     if (starts(key.c_str(), other)) return false;
@@ -282,6 +289,7 @@ bool apply_preset(Settings& s, const std::string& name) {
   reset_layout(s);
   for (const auto& d : kLookStrs)
     if (is_look_key(d.key)) s.*d.field = def.*d.field;
+  s.show_energy = (name == "airbus");
   s.show_accel = false;
   s.hud_outline = def.hud_outline;
   s.hud_glow = def.hud_glow;
